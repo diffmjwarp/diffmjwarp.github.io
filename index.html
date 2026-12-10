@@ -1,0 +1,2302 @@
+<!DOCTYPE html>
+<!-- Project page for the paper. The demo gallery and videos are hosted on
+     etaoxing.com; DEMO_ROOT below points to the shared video assets. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>DiffMJWarp | Hybrid Analytic Differentiability for Physics Simulation</title>
+<meta name="description" content="Analytic gradients of the full MuJoCo step at GPU scale, with the forward simulation unchanged.">
+<meta name="author" content="Eliot Xing, Eric Heiden, Miles Macklin">
+<link rel="canonical" href="https://diffmjwarp.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://diffmjwarp.github.io/">
+<meta property="og:site_name" content="DiffMJWarp">
+<meta property="og:title" content="Hybrid Analytic Differentiability for Physics Simulation">
+<meta property="og:description" content="Analytic gradients of the full MuJoCo step at GPU scale, with the forward simulation unchanged.">
+<meta property="og:image" content="https://diffmjwarp.github.io/assets/envs.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1950">
+<meta property="og:image:height" content="830">
+<meta property="og:image:alt" content="Batched MuJoCo simulations of contact dynamics, legged robots, and robotic arms.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://brand-assets.cne.ngc.nvidia.com" crossorigin>
+<link rel="preload" href="https://brand-assets.cne.ngc.nvidia.com/assets/fonts/nvidia-sans/1.0.0/NVIDIASans_Rg.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="https://brand-assets.cne.ngc.nvidia.com/assets/fonts/nvidia-sans/1.0.0/NVIDIASans_Bd.woff2" as="font" type="font/woff2" crossorigin>
+<link id="katex-css" rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+<style>
+/* ---------- fonts ----------
+   NVIDIA Sans and JetBrains Mono come from NVIDIA's brand-asset CDN, declared the way NVIDIA's
+   Kaizen UI design system declares them. The fallback face scales local Arial to NVIDIA Sans
+   metrics, so the swap barely moves the layout. NVIDIA Sans has no arrows or Greek; those
+   glyphs come from the fallback, and the lambda labels are set in serif or mono anyway. */
+@font-face { font-family: "NVIDIA Sans"; font-style: normal; font-weight: 400; font-display: swap; src: url("https://brand-assets.cne.ngc.nvidia.com/assets/fonts/nvidia-sans/1.0.0/NVIDIASans_Rg.woff2") format("woff2"); }
+@font-face { font-family: "NVIDIA Sans"; font-style: normal; font-weight: 500; font-display: swap; src: url("https://brand-assets.cne.ngc.nvidia.com/assets/fonts/nvidia-sans/1.0.0/NVIDIASans_Md.woff2") format("woff2"); }
+@font-face { font-family: "NVIDIA Sans"; font-style: normal; font-weight: 700; font-display: swap; src: url("https://brand-assets.cne.ngc.nvidia.com/assets/fonts/nvidia-sans/1.0.0/NVIDIASans_Bd.woff2") format("woff2"); }
+@font-face { font-family: "NVIDIA Sans Fallback"; font-style: normal; font-weight: 400; ascent-override: 92.7%; descent-override: 26.49%; line-gap-override: 0%; size-adjust: 105.71%; src: local("Arial"), local("Helvetica"), local("Liberation Sans"); }
+@font-face { font-family: "NVIDIA Sans Fallback"; font-style: normal; font-weight: 500; ascent-override: 91.53%; descent-override: 26.15%; line-gap-override: 0%; size-adjust: 107.07%; src: local("Arial"), local("Helvetica"), local("Liberation Sans"); }
+@font-face { font-family: "NVIDIA Sans Fallback"; font-style: normal; font-weight: 700; ascent-override: 97.74%; descent-override: 27.93%; line-gap-override: 0%; size-adjust: 100.26%; src: local("Arial Bold"), local("Helvetica Bold"), local("Liberation Sans Bold"); }
+@font-face { font-family: "JetBrains Mono"; font-style: normal; font-weight: 400; font-display: swap; src: url("https://brand-assets.cne.ngc.nvidia.com/assets/fonts/jetbrains-mono/1.0.0/JetBrainsMono-Regular.woff2") format("woff2"); }
+
+/* ---------- tokens ----------
+   Colors are NVIDIA Kaizen UI steps: neutral grays and the green ramp around brand #76b900.
+   --brand fills buttons and rules, with black text on it; --accent is green text; --mark is
+   the green of figures and charts, dark enough to hold 3:1 on the light card. */
+:root {
+  color-scheme: light;
+  --page: #ffffff;
+  --band: #f7f7f7;
+  --fill: #eeeeee;
+  --hair: #cccccc;
+  --grid: #e0e0e0;
+  --ink: #000000;
+  --ink2: #636363;
+  --ink3: #898989;
+  --brand: #76b900;
+  --brand-hover: #549a00;
+  --on-brand: #000000;
+  --accent: #327100;
+  --mark: #549a00;
+  --on-mark: #000000;
+  --mark-tint: #ecf5db;
+  --shadow: 0 0 0 1px rgb(0 0 0 / 12%), 0 8px 12px rgb(0 0 0 / 15%);
+  --s-warp: #549a00;
+  --s-mjx: #757575;
+  --sans: "NVIDIA Sans", "NVIDIA Sans Fallback", Arial, Helvetica, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --serif: "Cambria Math", "Times New Roman", serif;
+  --r-sm: 4px;
+  --r-lg: 8px;
+  --nav-h: 56px;
+  --gut: 16px;
+  --wide: 1180px;
+  --copy: 760px;
+  --sec: 72px;
+  --ease: cubic-bezier(.28, .11, .32, 1);
+}
+@media (min-width: 735px) { :root { --gut: 40px; --sec: 96px; } }
+@media (min-width: 1069px) { :root { --sec: 112px; } }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #000000; --band: #161616; --fill: #222222; --hair: #313131; --grid: #222222;
+    --ink: #ffffff; --ink2: #a7a7a7; --ink3: #757575;
+    --accent: #76b900; --mark: #76b900; --mark-tint: rgb(118 185 0 / 16%);
+    --shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 8px 12px rgb(0 0 0 / 50%);
+  }
+}
+/* The nav stays dark in both themes, as on nvidia.com. */
+:root[data-theme="dark"], .nv-dark {
+  color-scheme: dark;
+  --page: #000000; --band: #161616; --fill: #222222; --hair: #313131; --grid: #222222;
+  --ink: #ffffff; --ink2: #a7a7a7; --ink3: #757575;
+  --accent: #76b900; --mark: #76b900; --mark-tint: rgb(118 185 0 / 16%);
+  --shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 8px 12px rgb(0 0 0 / 50%);
+}
+.nv-dark { background: var(--page); color: var(--ink); }
+
+/* ---------- base ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; scroll-padding-top: calc(var(--nav-h) + 24px); }
+body { margin: 0; background: var(--page); color: var(--ink); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; overflow-x: clip; }
+::selection { background: var(--brand); color: var(--on-brand); }
+a { color: var(--accent); text-decoration: none; }
+a:hover, .mx-txt a, .faq .a a { text-decoration: underline; text-underline-offset: 3px; }
+button { font: inherit; color: inherit; cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+img, video, svg { display: block; max-width: 100%; }
+h1, h2, h3, h4, p, dl, dd, figure { margin: 0; }
+p, li, dd { text-wrap: pretty; }
+.skip { position: fixed; left: -9999px; top: 8px; z-index: 100; padding: 10px 16px; border-radius: var(--r-sm); background: var(--brand); color: var(--on-brand); font-weight: 700; }
+.skip:focus { left: 8px; }
+.wrap { width: min(var(--wide), calc(100% - 2 * var(--gut))); margin-inline: auto; }
+.wrap-copy { width: min(var(--copy), calc(100% - 2 * var(--gut))); margin-inline: auto; }
+.sec { padding-block: var(--sec); }
+.band { background: var(--band); }
+.center { text-align: center; }
+
+/* Section heads: a short green rule over a green kicker, then a bold title. */
+.eyebrow { margin: 0 0 12px; color: var(--accent); font: 700 16px/1.25 var(--sans); }
+.eyebrow::before { content: ""; display: block; width: 32px; height: 4px; margin-bottom: 16px; background: var(--brand); }
+.center .eyebrow::before { margin-inline: auto; }
+.hx { font: 700 32px/1.15 var(--sans); text-wrap: balance; }
+.lede { max-width: 48ch; margin-top: 16px; color: var(--ink2); font: 400 18px/1.5 var(--sans); text-wrap: balance; }
+.center .lede { margin-inline: auto; }
+.lede b { color: var(--ink); font-weight: 500; }
+@media (min-width: 735px) {
+  .eyebrow { font-size: 18px; }
+  .hx { font-size: 40px; }
+  .lede { font-size: 20px; }
+}
+@media (min-width: 1069px) { .hx { font-size: 48px; line-height: 1.12; } }
+
+/* Brace heads: [head] } [text]. A "}" as tall as the head points at the text, which is centered on
+   its tip. The head column shrink-wraps its longest line so the brace hugs it. The brace is four
+   quarter boxes whose borders form one constant-width stroke: end hook, spine, tip, spine, end
+   hook. --trim-top/--trim-bottom pull the brace in from line boxes to ink; the text gets the same
+   margins so it stays centered on the tip. Below 1120px the brace is hidden and the parts stack. */
+.brace { display: none; }
+@media (min-width: 1120px) {
+  .braced { display: grid; grid-template-columns: auto 24px minmax(0, 1fr); column-gap: 40px; align-items: center; }
+  .brace { --bw: 2px; --br: 12px; display: grid; grid-template-rows: 1fr 1fr; align-self: stretch; color: var(--brand); }
+  .brace, .braced > .brace + * { margin-block: var(--trim-top, 0) var(--trim-bottom, 0); }
+  .brace i { position: relative; }
+  .brace i::before, .brace i::after { content: ""; position: absolute; box-sizing: border-box; width: calc(50% + var(--bw) / 2); height: calc(50% + var(--bw)); border: 0 solid; }
+  .brace i:first-child::before { top: 0; left: 0; border-width: var(--bw) var(--bw) 0 0; border-top-right-radius: var(--br); }
+  .brace i:first-child::after { right: 0; bottom: calc(var(--bw) / -2); border-width: 0 0 var(--bw) var(--bw); border-bottom-left-radius: var(--br); }
+  .brace i:last-child::before { top: calc(var(--bw) / -2); right: 0; border-width: var(--bw) 0 0 var(--bw); border-top-left-radius: var(--br); }
+  .brace i:last-child::after { bottom: 0; left: 0; border-width: 0 var(--bw) var(--bw) 0; border-bottom-right-radius: var(--br); }
+  /* Section heads run from the eyebrow's green rule to just under the title's last baseline. */
+  .sec .braced { --trim-bottom: 8px; }
+  #how .braced > .lede, #idea .braced > .lede, #local .braced > .lede { max-width: none; }
+}
+
+/* reveal on scroll */
+.js .rv { opacity: 0; transform: translateY(28px); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+.js .rv.in { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { .js .rv { opacity: 1; transform: none; transition: none; } }
+
+/* ---------- nav: a flat black bar ---------- */
+.nav { position: fixed; z-index: 50; inset: 0 0 auto; height: calc(var(--nav-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--hair); }
+.nav-in { display: flex; align-items: center; gap: 4px; height: 100%; }
+.nav-title { margin-right: auto; color: var(--ink); font: 700 18px/1 var(--sans); white-space: nowrap; }
+.nav-title:hover { text-decoration: none; }
+.nav-link { padding: 8px 12px; color: var(--ink2); font: 500 14px/1 var(--sans); white-space: nowrap; }
+.nav-link:hover { color: var(--ink); text-decoration: underline 2px var(--brand); text-underline-offset: 10px; }
+.nav .btn { height: 32px; margin-left: 12px; padding: 0 14px; font-size: 14px; }
+@media (max-width: 959px) { .nav-link { padding-inline: 6px; } }
+@media (max-width: 860px) { .nav .hide-md { display: none; } }
+@media (max-width: 380px) {
+  .nav-title { font-size: clamp(14px, 4.6vw, 17px); }
+  .nav .btn { margin-left: 4px; padding-inline: 10px; }
+}
+
+/* ---------- buttons: Kaizen primary (green, black label) and outline ---------- */
+.btn { display: inline-flex; align-items: center; justify-content: center; height: 40px; padding: 0 18px; border: 1px solid transparent; border-radius: var(--r-sm); font: 700 15px/1 var(--sans); white-space: nowrap; transition: background-color .15s, border-color .15s; }
+.btn:hover { text-decoration: none; }
+.btn.solid { background: var(--brand); color: var(--on-brand); }
+.btn.solid:hover { background: var(--brand-hover); }
+.btn.out { border-color: var(--ink2); color: var(--ink); }
+.btn.out:hover { border-color: var(--brand); }
+.btn .btn-detail { margin-left: .3em; color: var(--ink2); font-weight: 500; }
+.btn[aria-disabled="true"] { border-color: var(--hair); color: var(--ink3); cursor: default; }
+
+/* ---------- hero: title and byline left, TL;DR and links right (stacked below 1120px) ---------- */
+.hero { padding: calc(var(--nav-h) + 48px) 0 48px; }
+.hero .hx { font-size: 32px; line-height: 1.12; }
+.hero-head { display: grid; row-gap: 28px; }
+.tldr { max-width: 46ch; font: 400 18px/1.5 var(--sans); text-wrap: balance; }
+.tldr b { color: var(--accent); font-weight: 700; }
+.links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
+.links .btn { padding: 0 14px; font-size: 14px; }
+.links .btn-code { width: 10em; flex: none; }
+@media (max-width: 500px), (min-width: 1120px) and (max-width: 1230px) {
+  .links { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .links .btn-code { width: auto; }
+}
+.hero-stage { margin-top: 44px; }
+.hero-media { overflow: hidden; border-radius: var(--r-lg) var(--r-lg) 0 0; background: #1e2128; }
+.hero-media img { width: 100%; height: auto; aspect-ratio: 1950 / 830; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; border-top: 2px solid var(--brand); border-radius: 0 0 var(--r-lg) var(--r-lg); background: var(--band); text-align: left; }
+.stat, .stat-note { display: flex; flex-direction: column; justify-content: center; padding: 18px 20px; }
+.stat + .stat { border-left: 1px solid var(--hair); }
+.stat b { color: var(--mark); font: 700 36px/1 var(--sans); }
+.stat span { margin-top: 6px; color: var(--ink2); font-size: 14px; line-height: 1.3; }
+.stat-note { grid-column: 1 / -1; padding-block: 14px; border-top: 1px solid var(--hair); color: var(--ink2); font-size: 14px; line-height: 1.4; }
+@media (min-width: 735px) {
+  .hero { padding: calc(var(--nav-h) + 72px) 0 72px; }
+  .hero .hx { font-size: 40px; line-height: 1.1; }
+  .links { gap: 12px; }
+  .links .btn { padding: 0 18px; font-size: 15px; }
+  .tldr { font-size: 20px; }
+  .stats { grid-template-columns: auto auto 1fr; }
+  .stat, .stat-note { padding: 20px 28px; }
+  .stat b { font-size: 40px; }
+  .stat-note { grid-column: auto; border-top: 0; border-left: 1px solid var(--hair); }
+}
+/* Wide screens: a brace head (see .braced) with the TL;DR at the tip and the links hanging below
+   it. 9.6em holds the title's three balanced lines, so the column shrink-wraps them. The trims
+   pull the brace in from the title's leading to its ink. */
+@media (min-width: 1069px) { .hero .hx { font-size: 56px; } }
+@media (min-width: 1120px) {
+  .hero .hx { max-width: 9.6em; }
+  .hero-head { --trim-top: 8px; --trim-bottom: 1px; }
+  .hero-side { display: grid; grid-template-rows: minmax(0, 1fr) auto minmax(0, 1fr); align-self: stretch; }
+  .hero-side .tldr { grid-row: 2; font-size: 24px; line-height: 1.4; }
+  .hero-side .links { grid-row: 3; align-self: start; margin-top: 28px; }
+}
+
+/* ---------- idea: two panels ---------- */
+.twin { display: grid; gap: 20px; margin-top: 56px; }
+.tw { padding: 28px 28px 30px; border-radius: var(--r-lg); background: var(--band); }
+.tw h3 { font: 700 22px/1.2 var(--sans); }
+.tw .who { margin-top: 4px; color: var(--ink2); font-size: 14px; }
+.tw svg { width: 100%; height: auto; margin-top: 18px; }
+.tw .ct-ell { fill: none; stroke: var(--ink3); stroke-width: 1.2; }
+.tw .path { fill: none; stroke: var(--ink2); stroke-width: 1.8; stroke-linejoin: round; }
+.tw .it { fill: var(--ink2); stroke: var(--band); stroke-width: 2; }
+.tw .x0 { fill: var(--band); stroke: var(--ink2); stroke-width: 2; }
+.tw .ghost .path { stroke: var(--ink3); stroke-dasharray: 3 5; }
+.tw .ghost .it { fill: var(--ink3); }
+.tw .xs { fill: var(--mark); stroke: var(--band); stroke-width: 3; transform-box: fill-box; transform-origin: center; transform: scale(0); }
+.tw .curve { fill: none; stroke: var(--mark); stroke-width: 2; stroke-dasharray: 2 6; stroke-linecap: round; opacity: 0; }
+.tw .tan { fill: none; stroke: var(--mark); stroke-width: 4; stroke-linecap: round; }
+.tw text { fill: var(--ink); font: italic 18px var(--serif); }
+.tw text.g { fill: var(--accent); }
+.tw text.lxs { opacity: 0; }
+.mem { display: flex; align-items: center; gap: 12px; margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--hair); }
+.mem .k { flex: none; width: 7.5em; color: var(--ink2); font-size: 14px; line-height: 1.3; }
+.blocks { display: flex; gap: 4px; min-height: 26px; }
+.blocks[data-blocks] { flex: 1; min-width: 0; display: grid; grid-template-columns: repeat(10, minmax(0, 16px)); }
+.blocks[data-blocks] .blk { width: auto; }
+.blk { width: 16px; height: 26px; border-radius: 2px; background: var(--ink3); }
+.blk.sol { width: auto; padding: 0 10px; background: var(--mark); color: var(--on-mark); font: italic 15px/26px var(--serif); }
+.tw p.cap { margin-top: 14px; color: var(--ink2); font-size: 15px; }
+.tw p.cap b { color: var(--ink); font-weight: 700; }
+
+/* ---------- method figure controls ---------- */
+.vbtn { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--fill); color: var(--ink); }
+.vbtn:hover { background: var(--hair); }
+.vbtn svg { width: 14px; height: 14px; }
+.playback { display: flex; align-items: center; gap: 18px; margin: 18px auto 0; width: min(100%, 520px); }
+.playback .vbtn { flex: none; }
+.playback .replay { background: none; }
+.playback .replay:hover { background: var(--fill); }
+.playback .replay svg { width: 19px; height: 19px; }
+.playback .timeline {
+  flex: 1; min-width: 0; margin: 0; height: 44px; cursor: pointer; appearance: none;
+  background: linear-gradient(to right, var(--mark) var(--pos,0%), var(--grid) var(--pos,0%)) no-repeat center / 100% 3px;
+}
+.playback .timeline::-webkit-slider-thumb { appearance: none; width: 13px; height: 13px; border-radius: 50%; background: var(--mark); }
+.playback .timeline::-moz-range-thumb { width: 13px; height: 13px; border: none; border-radius: 50%; background: var(--mark); }
+
+@media (max-width: 764px) { .playback { margin-top: 12px; gap: 12px; } }
+@media (max-height: 810px) { .playback { margin-top: 10px; } }
+@media (max-width: 500px) and (max-height: 740px) { .playback { margin-top: 6px; } }
+.twin .playback { grid-column: 1 / -1; margin-top: 0; }
+
+/* Keep the shared slider in reach of both plots when they stack. */
+@media (max-width: 859px) { .twin .playback { grid-row: 2; } }
+@media (min-width: 860px) { .twin { grid-template-columns: 1fr 1fr; } }
+
+/* ---------- local kernels: gather, differentiate, scatter ----------
+   The SVG is built by mountLocalFigure(); colors come only from the page tokens. */
+.lc { margin-top: 56px; }
+.lc-card { padding: 22px 12px 22px; border-radius: var(--r-lg); background: var(--band); }
+.lc-svg { width: 100%; max-width: 460px; height: auto; margin-inline: auto; overflow: visible; }
+.lc-svg[data-layout="wide"] { max-width: 1000px; }
+.lc-node { fill: var(--page); stroke: var(--hair); stroke-width: 1; }
+.lc-cell, .lc-slot { fill: var(--fill); }
+.lc-hot, .lc-slot-g { fill: var(--ink3); }
+.lc-chip, .lc-slot-a, .lc-dot.a { fill: var(--mark); }
+.lc-glow { fill: var(--mark); }
+.lc-dot { fill: var(--ink2); }
+.lc-trace { fill: none; stroke: var(--mark); stroke-width: 2; }
+.lc-trail { fill: none; stroke: var(--ink3); stroke-linecap: round; }
+.lc-trail.a, .lc-ring { stroke: var(--mark); }
+.lc-ring { fill: none; stroke-width: 1.5; }
+.lc-wire { fill: none; stroke: var(--hair); stroke-width: 1; }
+.lc-gly { fill: none; stroke: var(--ink3); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.lc-gly.a { stroke: var(--mark); stroke-width: 2; }
+.lc-gly .pv { fill: var(--page); }
+.lc-t { fill: var(--ink); font: 700 22px var(--sans); }
+.lc-s { fill: var(--ink2); font: 500 14px var(--sans); }
+.lc-m { fill: var(--ink2); font: italic 17px var(--serif); }
+.lc-svg[data-layout="wide"] .lc-s { font-size: 15px; }
+.lc-steps { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 4px 10px; margin-top: 18px; color: var(--ink3); font: 700 17px/1.2 var(--sans); }
+.lc-steps i { font: 400 15px/1 var(--sans); font-style: normal; }
+.lc-step { padding: 4px 0; color: inherit; border: 0; background: none; }
+.lc-step:hover, .lc-step:focus-visible { text-decoration: underline; text-underline-offset: 5px; }
+.lc-step.on { color: var(--accent); }
+.lc-step.on[data-k="0"] { color: var(--ink); }
+@media (max-width: 380px) {
+  .lc-steps { font-size: clamp(14px, 4.4vw, 16px); column-gap: 5px; }
+  .lc-steps i { font-size: 12px; }
+}
+@media (min-width: 735px) {
+  .lc-card { padding: 40px 32px 30px; }
+  .lc-steps { margin-top: 26px; gap: 4px 14px; font-size: 21px; }
+  .lc-steps i { font-size: 17px; }
+}
+
+/* ---------- tree sweeps: custom VJPs ---------- */
+#tree .lede { max-width: 65ch; }
+.tr-card {
+  display: grid; grid-template-columns: 1fr clamp(236px, 25vw, 318px) 1fr;
+  margin-top: clamp(20px, 3.75svh, 44px);
+  padding-block: clamp(14px, 2.3svh, 24px);
+  border-radius: var(--r-lg); background: var(--band);
+}
+.tr-pass {
+  min-width: 0;
+  --key: var(--ink);
+  --line: color-mix(in srgb, var(--ink) 68%, var(--page));
+  --wash: var(--page);
+  padding-inline: clamp(8px, 1.6vw, 22px);
+}
+.tr-pass.back {
+  grid-column: 3;
+  --key: var(--accent); --line: var(--mark);
+  --wash: color-mix(in srgb, var(--mark) 9%, var(--page));
+}
+.tr-pass h3 { text-align: center; color: var(--key); font: 700 21px/1.25 var(--sans); }
+.tr-svg {
+  width: 100%; height: clamp(238px, min(30vw, 35svh), 340px);
+  margin: clamp(8px, 1.3svh, 14px) auto;
+  color: var(--line); overflow: visible; user-select: none;
+}
+.tr-svg .edge { stroke: var(--hair); stroke-linecap: round; stroke-dasharray: 3 5; }
+.tr-svg .trail { stroke: currentColor; stroke-linecap: round; fill: none; }
+.tr-svg .tip, .tr-svg .sum { fill: currentColor; }
+.tr-svg .broadcast { stroke: currentColor; fill: var(--page); }
+.tr-svg .body { cursor: default; }
+.tr-svg .halo { fill: none; stroke: var(--key); opacity: 0; stroke-width: 1.25; }
+.tr-svg .body.paired .halo { opacity: 1; }
+.tr-svg .shell { fill: var(--wash); stroke: currentColor; }
+.tr-svg .solid, .tr-svg .base { fill: currentColor; }
+.tr-svg .sweep { stroke: var(--key); fill: none; stroke-linecap: round; }
+.tr-svg text { font-family: var(--sans); font-weight: 500; fill: var(--key); }
+/* Every row reads left to right. The backward pass visits them bottom up. */
+.tr-steps {
+  grid-row: 1; grid-column: 2; align-self: center;
+  display: grid; grid-template-columns: minmax(0,1fr) minmax(40px, .64fr) minmax(0,1fr);
+  align-items: center; row-gap: clamp(14px, 4svh, 36px);
+  padding-top: 26px;
+}
+.tr-steps button {
+  --key: var(--ink);
+  display: grid; position: relative; place-items: center;
+  min-height: 44px; padding: 6px 0; background: none; border: 0;
+  color: var(--ink2); font: 500 clamp(15px,1.42vw,18px)/1.25 var(--sans);
+  white-space: nowrap;
+}
+.tr-steps .back { --key: var(--accent); }
+.tr-steps button:hover, .tr-steps button:focus-visible, .tr-steps .match,
+.tr-steps [aria-pressed=true] { color: var(--key); }
+.tr-steps [aria-pressed=true] { text-shadow: .32px 0; }
+.tr-steps button span { position: relative; }
+.tr-steps button span::after {
+  content: ""; position: absolute; bottom: -6px; left: 0; right: 0;
+  height: 2px; background: currentColor; transform-origin: left;
+  transform: scaleX(var(--progress, 0));
+}
+.tr-steps button.match span::after { transform: scaleX(1); opacity: .48; }
+.tr-arrow { width: 100%; height: 14px; color: var(--ink3); }
+.tr-arrow path { stroke: currentColor; stroke-width: 1.5; fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.tr-arrow .signal { stroke: var(--accent); stroke-width: 2; }
+@media (max-width: 1119px) {
+  .tr-pass { padding-inline: 6px; }
+  .tr-svg { height: clamp(216px, min(28vw, 32svh), 300px); }
+  .tr-pass h3 { font-size: 19px; }
+  .tr-steps { row-gap: 14px; }
+}
+@media (max-width: 800px) {
+  .tr-card { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .tr-pass h3 { font-size: clamp(16px, 3.8vw, 19px); }
+  .tr-pass.back { grid-column: 2; }
+  .tr-svg { height: clamp(190px, 35vw, 235px); }
+  .tr-steps {
+    grid-column: 1/-1; grid-row: 2; padding: 0; width: min(100%, 380px);
+    justify-self: center; row-gap: 0; grid-template-columns: 1fr 16% 1fr;
+  }
+  .tr-steps button { font-size: clamp(14px,3.6vw,16px); min-height: 36px; }
+}
+@media (max-width: 764px) {
+  #tree .hx { font-size: clamp(21px, 6.8vw, 32px); }
+  #tree .lede { font-size: clamp(16px, 4.15vw, 18px); }
+  .tr-card { padding-block: 14px; margin-top: 20px; }
+}
+@media (max-height: 810px) {
+  .tr-card { margin-top: 18px; padding-block: 12px; }
+}
+@media (max-width: 500px) and (max-height: 740px) {
+  #tree .eyebrow { margin-bottom: 8px; }
+  #tree .lede { margin-top: 12px; }
+  .tr-card { margin-top: 14px; padding-block: 10px; }
+  .tr-svg { height: clamp(154px, 24svh, 176px); margin-block: 6px; }
+}
+
+/* ---------- exploded step: forward row, backward row ----------
+   mountExplodedFigure() builds the horizontal SVG and drives every frame from
+   one progress value. Opaque light fills plus a fixed drawing order do the hiding; colors
+   come only from the page tokens. */
+.ex-card { --ex-min-width: 800px; margin-top: 56px; padding: 28px 16px 24px; border-radius: 16px; background: var(--band); overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--hair) transparent; }
+.ex-svg { width: 100%; min-width: var(--ex-min-width); max-width: none; height: auto; overflow: visible; font-family: var(--sans); shape-rendering: geometricPrecision; }
+.ex-top { fill: var(--page); }
+.ex-side { fill: var(--fill); }
+.ex-pl:not(.ex-pl-top) .ex-top { fill: var(--band); }
+.ex-pl:not(.ex-pl-top) .ex-sil, .ex-pl:not(.ex-pl-top) .ex-edge { stroke: var(--ink3); }
+.ex-tint { fill: var(--mark-tint); }
+.ex-shade { fill: var(--mark); fill-opacity: .18; }
+.ex-sil, .ex-edge { fill: none; stroke: var(--ink2); stroke-linejoin: round; stroke-linecap: round; }
+.ex-sil { stroke-width: var(--ex-sil, 1.15); }
+.ex-shell { stroke-width: 1.15; }
+.ex-edge { stroke-width: .8; }
+.ex-mot * { vector-effect: non-scaling-stroke; }
+.ex-m { fill: none; stroke: var(--ink); stroke-width: .8; stroke-linecap: round; stroke-linejoin: round; }
+.ex-ml { fill: none; stroke: var(--ink3); stroke-width: .5; }
+.ex-mf { fill: var(--ink); }
+.ex-mg { fill: var(--ink2); }
+.ex-b .ex-sil, .ex-b .ex-edge { stroke: var(--mark); }
+.ex-b .ex-m { stroke: var(--accent); }
+.ex-b .ex-ml { stroke: var(--accent); stroke-opacity: .45; }
+.ex-b .ex-mf, .ex-b .ex-mg { fill: var(--accent); }
+.ex-trail { fill: none; stroke: var(--ink3); stroke-width: .7; stroke-dasharray: 8 3 1.5 3; }
+.ex-flow { fill: none; stroke: var(--ink3); stroke-width: 1.2; stroke-linecap: round; }
+.ex-flow.b { stroke: var(--mark); stroke-width: 1.5; }
+.ex-arrow { fill: var(--ink3); }
+.ex-arrow.b { fill: var(--mark); }
+.ex-lbl { fill: var(--ink); font-weight: 500; letter-spacing: 0; }
+.ex-nb { fill: var(--accent); }
+.ex-ttl { fill: var(--ink2); font-weight: 700; }
+.ex-ttl.b { fill: var(--accent); }
+.ex-sub { fill: var(--ink2); font-size: 13px; }
+.ex-hint { margin-top: 10px; color: var(--ink2); font-size: 13px; text-align: center; }
+@media (min-width: 735px) { .ex-card { padding: 36px 24px 32px; } }
+
+/* ---------- the math ----------
+   Equations are TeX inside .tex elements. KaTeX typesets them once it loads; without it the
+   source stays readable in mono. */
+.math-ready #math .lede .term { white-space: nowrap; }
+.mx { display: grid; gap: 12px; margin: 56px 0 0; padding: 0; list-style: none; counter-reset: mx; }
+.mx-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 40px; padding: 20px; border-radius: var(--r-lg); background: var(--band); counter-increment: mx; }
+.mx-row.key { box-shadow: inset 4px 0 0 var(--brand); }
+.mx-txt h3 { font: 700 20px/1.25 var(--sans); }
+.mx-txt h3::before { content: counter(mx, decimal-leading-zero); display: block; margin-bottom: 10px; color: var(--accent); font: 700 13px/1 var(--mono); letter-spacing: .08em; }
+.mx-txt p { margin-top: 8px; color: var(--ink2); font-size: 15px; }
+.mx-txt .katex { white-space: nowrap; }
+.mx-eq { min-width: 0; overflow-x: auto; overflow-y: hidden; font-size: 13px; }
+.mx-eq .katex-display { margin: 0; padding: 4px 0; }
+.tex { font-family: var(--mono); }
+html:not(.math-ready) .tex { overflow-wrap: anywhere; }
+@media (max-width: 420px) {
+  .mx-row { padding-inline: clamp(10px, 12.5vw - 30px, 20px); }
+  .mx-txt h3 { font-size: clamp(16px, 4.75vw, 20px); letter-spacing: -.02em; }
+  .mx-eq { font-size: clamp(11px, 3vw + 1.35px, 13px); }
+  #math .hx { font-size: min(9.65vw, 32px); }
+}
+@media (min-width: 735px) { .mx-row { padding: 32px 36px; } .mx-eq { font-size: 16px; } }
+@media (min-width: 1069px) { .mx-row { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; } }
+
+/* ---------- results ---------- */
+.grp { margin-top: 56px; }
+.grp + .grp { margin-top: 40px; }
+.grp h3 { margin-bottom: 16px; font: 700 20px/1.2 var(--sans); }
+.tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (min-width: 900px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px; } }
+.tile { display: block; min-width: 0; padding: 0; border: 0; background: none; text-align: left; }
+.thumb { display: block; position: relative; aspect-ratio: 476 / 196; overflow: hidden; border-radius: var(--r-sm); background-color: #c9ccd3; background-repeat: no-repeat; transition: transform .35s var(--ease); }
+.tile:hover .thumb { transform: scale(1.02); }
+.thumb video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .2s; }
+.thumb video.playing { opacity: 1; }
+.tile-row { display: block; margin-top: 10px; color: var(--ink); font: 700 16px/1.25 var(--sans); }
+.tile:hover .tile-row, .tile:focus-visible .tile-row { color: var(--accent); }
+@media (prefers-reduced-motion: reduce) {
+  .tile:hover .thumb { transform: none; }
+  .thumb, .thumb video { transition: none; }
+}
+.more { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; margin-top: 32px; font: 700 16px/1.3 var(--sans); }
+.more svg { width: 16px; height: 16px; }
+
+dialog.player { width: min(980px, calc(100% - 24px)); max-height: calc(100% - 24px); padding: 0; overflow: auto; border: 0; border-radius: var(--r-lg); background: var(--page); color: var(--ink); }
+dialog.player::backdrop { background: rgb(0 0 0 / 72%); }
+.player-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 16px 16px 12px 24px; font: 700 20px/1.2 var(--sans); }
+.icon-btn { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 0; border-radius: var(--r-sm); background: var(--fill); }
+.icon-btn:hover { background: var(--hair); }
+.icon-btn svg { width: 14px; height: 14px; }
+.player video { width: calc(100% - 32px); max-height: 66vh; margin-inline: 16px; border-radius: var(--r-sm); background: #000; }
+.player-empty { display: grid; place-items: center; aspect-ratio: 12 / 5; margin-inline: 16px; padding: 24px; border: 1.5px dashed var(--hair); border-radius: var(--r-sm); color: var(--ink2); font-size: 14px; text-align: center; }
+.player-empty a { display: block; margin-top: 8px; text-decoration: underline; }
+.player-foot { padding: 14px 24px 22px; color: var(--ink2); font-size: 15px; }
+
+/* ---------- performance ---------- */
+.perf { display: grid; gap: 20px; margin-top: 56px; }
+@media (min-width: 980px) { .perf { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+.chart-card { padding: 24px 24px 18px; border-radius: var(--r-lg); background: var(--band); }
+.chart-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; }
+.chart-top h3 { font: 700 18px/1.3 var(--sans); }
+/* Metric switch as tabs: the selected tab carries a green underline. */
+.seg { display: inline-flex; gap: 4px; border-bottom: 1px solid var(--hair); }
+.seg button { height: 34px; margin-bottom: -1px; padding: 0 12px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--ink2); font: 700 14px/1 var(--sans); }
+.seg button:hover { color: var(--ink); }
+.seg button[aria-pressed="true"] { border-bottom-color: var(--brand); color: var(--ink); }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; color: var(--ink2); font-size: 13px; }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.legend i { width: 18px; height: 3px; }
+.plot { position: relative; margin-top: 8px; }
+.plot svg { width: 100%; height: auto; overflow: visible; }
+.plot .gridline { stroke: var(--grid); }
+.plot .axis { stroke: var(--hair); }
+.plot .tick { fill: var(--ink2); font: 400 11px var(--sans); font-variant-numeric: tabular-nums; }
+.plot .axis-title { fill: var(--ink2); font: 500 12px var(--sans); }
+.plot .series { fill: none; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; }
+.plot .dot { stroke: var(--band); stroke-width: 2; }
+.plot .end { fill: var(--ink); font: 700 12px var(--sans); }
+.plot .note { fill: var(--ink2); font: 400 12px var(--sans); }
+.plot .crosshair { stroke: var(--ink3); }
+.plot .hit { fill: transparent; cursor: crosshair; }
+.plot .hit:focus { outline: none; }
+.plot .hit:focus-visible { stroke: var(--accent); stroke-width: 2; }
+.plot.drawn .series { transition: stroke-dashoffset 1.4s var(--ease); }
+.tip { position: absolute; z-index: 2; min-width: 170px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--page); box-shadow: var(--shadow); font-size: 13px; pointer-events: none; }
+.tip .t { margin-bottom: 4px; font-weight: 700; }
+.tip .r { display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 8px; color: var(--ink2); }
+.tip .r i { width: 10px; height: 3px; }
+.tip .r b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+details.data { margin-top: 6px; color: var(--ink2); font-size: 13px; }
+details.data summary { cursor: pointer; }
+details.data table { width: 100%; margin-top: 8px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+details.data th, details.data td { padding: 6px 8px; border-bottom: 1px solid var(--hair); text-align: right; }
+details.data th:first-child, details.data td:first-child { text-align: left; }
+.ratios { display: grid; gap: 20px; }
+.ratio { display: flex; flex-direction: column; justify-content: space-between; gap: 24px; padding: 28px; border-radius: var(--r-lg); background: var(--band); }
+.ratio .v { color: var(--mark); font: 700 64px/1 var(--sans); }
+.ratio .k { margin-top: 8px; font: 700 16px/1.25 var(--sans); }
+.ratio dl { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; color: var(--ink2); font-size: 14px; }
+.ratio dd { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; text-align: right; }
+.ratio dt.us + dd { color: var(--accent); }
+
+/* ---------- side by side ---------- */
+.ctable { margin-top: 56px; padding: 40px 16px 8px; border-radius: var(--r-lg); background: var(--page); }
+.ccols { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; text-align: center; }
+.ccols h3 { font: 700 24px/1.1 var(--sans); }
+.ccols h3.us { color: var(--accent); }
+.ccols p { margin-top: 8px; color: var(--ink2); font-size: 12px; line-height: 1.4; }
+.crow { margin-top: 20px; padding: 20px 0 22px; border-top: 1px solid var(--hair); }
+.crow h4 { margin-bottom: 12px; color: var(--ink2); font: 500 12px/1 var(--sans); text-align: center; }
+.crow .ccols div { font-size: 14px; line-height: 1.43; }
+.crow b { display: block; margin-bottom: 4px; font: 700 24px/1.15 var(--sans); font-variant-numeric: tabular-nums; }
+@media (min-width: 735px) {
+  .ctable { width: min(830px, 100%); margin-inline: auto; padding: 56px 48px 16px; }
+  .ccols h3 { font-size: 32px; }
+  .ccols p { font-size: 14px; }
+  .crow .ccols div { font-size: 17px; }
+  .crow b { font-size: 32px; }
+}
+
+/* ---------- faq ---------- */
+#faq { padding-bottom: 0; }
+.faq { margin-top: 48px; border-top: 1px solid var(--hair); }
+.faq details { border-bottom: 1px solid var(--hair); }
+.faq summary { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 22px 0; cursor: pointer; font: 700 18px/1.3 var(--sans); list-style: none; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: ""; flex: none; width: 10px; height: 10px; margin-right: 6px; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-3px) rotate(45deg); transition: transform .3s var(--ease); }
+.faq details[open] summary::after { transform: translateY(3px) rotate(-135deg); }
+.faq .a { padding: 0 0 24px; color: var(--ink2); }
+.faq .a b { color: var(--ink); font-weight: 700; }
+.faq .a p + p { margin-top: .8em; }
+.faq .a code { font: .88em var(--mono); color: var(--ink); }
+.faq-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.faq-top button { border: 0; background: none; color: var(--accent); font: 700 16px/1.3 var(--sans); }
+@media (min-width: 735px) { .faq summary { font-size: 22px; padding: 26px 0; } .faq .a { font-size: 17px; } }
+
+/* ---------- paper ---------- */
+#cite { padding-top: 48px; }
+.paper h2 { font: 700 32px/1.15 var(--sans); }
+.authors { display: flex; flex-wrap: wrap; gap: 4px 10px; margin-top: 28px; font-size: 18px; font-weight: 500; }
+.authors a { color: inherit; text-decoration: underline var(--brand) 2px; text-underline-offset: 5px; }
+.authors a:hover { color: var(--accent); }
+.authors sup { color: var(--ink2); font-size: .65em; }
+.affil { display: flex; flex-wrap: wrap; gap: 2px 20px; margin-top: 6px; color: var(--ink2); font-size: 15px; }
+.authors span, .affil span { white-space: nowrap; }
+.affil-note { margin-top: 4px; color: var(--ink2); font-size: 13px; }
+@media (min-width: 735px) {
+  .authors { column-gap: 22px; font-size: 20px; }
+  .affil { font-size: 16px; }
+}
+.cite-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.bib { margin-top: 20px; }
+.bib pre { margin: 0; padding: clamp(14px, 4vw, 24px); white-space: pre-wrap; overflow-wrap: anywhere; border-radius: var(--r-lg); background: var(--band); font: 13px/1.6 var(--mono); }
+#copyBib { min-height: 32px; padding: 0 14px; border: 0; border-radius: var(--r-sm); background: var(--fill); font: 700 13px/1 var(--sans); }
+#copyBib:hover { background: var(--hair); }
+
+</style>
+<script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav nv-dark" aria-label="Page">
+  <div class="nav-in wrap">
+    <a class="nav-title" href="#top">Differentiable MuJoCo Warp</a>
+    <a class="nav-link hide-md" href="#how">Method</a>
+    <a class="nav-link hide-md" href="#math">Math</a>
+    <a class="nav-link hide-md" href="#results">Results</a>
+    <a class="nav-link hide-md" href="#performance">Performance</a>
+    <a class="nav-link hide-md" href="#faq">Questions</a>
+    <a class="nav-link hide-md" href="#cite">Citation</a>
+    <a class="btn solid" href="xing2026diffmjw.pdf">Paper</a>
+  </div>
+</nav>
+
+<header class="hero" id="top">
+  <div class="wrap">
+    <div class="hero-head braced">
+      <div>
+        <h1 class="hx">Hybrid Analytic Differentiability for Physics Simulation</h1>
+        <div class="authors"><span><a href="https://etaoxing.com/">Eliot Xing</a><sup>1,*</sup></span><span><a href="https://eric-heiden.com/">Eric Heiden</a><sup>2</sup></span><span><a href="https://blog.mmacklin.com/">Miles Macklin</a><sup>2</sup></span></div>
+        <p class="affil"><span><sup>1</sup>Carnegie Mellon University</span><span><sup>2</sup>NVIDIA</span></p>
+        <p class="affil-note"><sup>*</sup>Work done during internship at NVIDIA</p>
+      </div>
+      <div class="brace" aria-hidden="true"><i></i><i></i></div>
+      <div class="hero-side">
+        <p class="tldr"><b>TL;DR:</b> Analytic gradients of the full MuJoCo step at GPU scale, with the forward simulation unchanged.</p>
+        <div class="links">
+          <a class="btn solid" href="xing2026diffmjw.pdf">paper</a>
+          <a class="btn out" href="https://etaoxing.com/reports/diff_mjw/diff_mjw_demos.html">demos</a>
+          <a class="btn out btn-code" href="https://github.com/google-deepmind/mujoco_warp/pull/1535">code <span class="btn-detail">(MJWarp)</span></a>
+          <a class="btn out btn-code" href="https://github.com/newton-physics/newton/tree/main/newton/examples/diffsim">code <span class="btn-detail">(Newton)</span></a>
+        </div>
+      </div>
+    </div>
+    <div class="hero-stage">
+      <div class="hero-media">
+        <img src="assets/envs.jpg" width="1950" height="830" fetchpriority="high" alt="Batched MuJoCo scenes: bouncing balls, Newton's cradles, sliding pucks, domino spirals, Go1 quadrupeds, G1 humanoids, and Franka arms.">
+      </div>
+      <div class="stats">
+        <p class="stat"><b>57×</b><span>faster backward step</span></p>
+        <p class="stat"><b>24×</b><span>less memory</span></p>
+        <p class="stat-note"><span>Measured against MuJoCo XLA (JAX): Go1 jump, 1,024&nbsp;worlds, 10 solver iterations</span></p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <template id="playbackControls">
+    <button class="vbtn play" type="button" aria-label="Pause the animation"><svg viewBox="0 0 14 14" aria-hidden="true"><path fill="currentColor" d="M3 1.5h3v11H3zM8 1.5h3v11H8z"/></svg></button>
+    <input class="timeline" type="range" min="0" max="10000" step="1" value="0" aria-label="Animation position">
+    <button class="vbtn replay" type="button" aria-label="Restart animation">
+      <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M3 7a6.4 6.4 0 1 1 1.2 6M3 2.5V7h4.5"/></svg>
+    </button>
+  </template>
+
+  <!-- EXPLODED STEP: forward stages spread across a row, then backward partners slide below -->
+  <section class="sec" id="how" aria-label="Differentiating a simulation step">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">How it works</p>
+          <h2 class="hx">Differentiating<br>a simulation step</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">Our hybrid method computes gradients through each stage of the simulation with <b>no modifications to MuJoCo’s forward dynamics</b>. For a forward solve with <i>N</i> Newton iterations, implicit differentiation uses one linear solve with the Hessian evaluated at the converged acceleration.</p>
+      </div>
+      <figure class="ex rv" id="exFig">
+        <div class="ex-card"></div>
+        <p class="ex-hint" hidden>Scroll to see all five stages.</p>
+        <div class="playback ex-ctl" role="group" aria-label="Simulation step playback"></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- THE IDEA: unrolling vs implicit differentiation, side by side -->
+  <section class="sec" id="idea">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">At convergence</p>
+          <h2 class="hx">Diff the solution,<br>not the solver.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">The simulation advances by solving a convex optimization problem at each step. Reverse-mode differentiation through the unrolled solver stores intermediate iterates, whereas <b>implicit differentiation computes gradients at the converged solution using its optimality&nbsp;conditions.</b></p>
+      </div>
+      <figure class="twin rv" id="twin" aria-label="Unrolled and implicit differentiation">
+        <article class="tw">
+          <h3>Unroll the solver</h3>
+          <p class="who">MuJoCo XLA</p>
+          <svg viewBox="0 0 480 290" data-panel="unroll" role="img" aria-label="Solver iterates zigzag toward the minimum of a convex bowl. Each iterate is stored for the backward pass.">
+            <g class="bowl"></g>
+            <path class="path"/><g class="its"></g>
+            <circle class="x0" r="7"/><text class="lx0">x<tspan font-size="12" baseline-shift="sub">0</tspan></text>
+          </svg>
+          <div class="mem"><span class="k">Backward memory</span><div class="blocks" data-blocks="unroll"></div></div>
+          <p class="cap"><b>Grows with every iteration.</b> The backward pass replays the path the solver took.</p>
+        </article>
+        <article class="tw">
+          <h3>Differentiate the solution</h3>
+          <p class="who">Ours</p>
+          <svg viewBox="0 0 480 290" data-panel="implicit" role="img" aria-label="The same iterates run forward, but only the converged minimizer is kept. A green line shows its sensitivity along the curve of minimizers.">
+            <g class="bowl"></g>
+            <path class="curve"/>
+            <g class="ghost"><path class="path"/><g class="its"></g></g>
+            <path class="tan"/>
+            <circle class="xs" r="9"/><text class="g lxs">x*</text>
+            <circle class="x0" r="7"/><text class="lx0">x<tspan font-size="12" baseline-shift="sub">0</tspan></text>
+          </svg>
+          <div class="mem"><span class="k">Backward memory</span><div class="blocks"><span class="blk sol tex">\dot{v}^{*}, H</span></div></div>
+          <p class="cap"><b>One linear solve, constant memory.</b> The backward solve uses the Hessian from the forward pass, evaluated at the converged acceleration.</p>
+        </article>
+        <div class="playback twin-ctl" role="group" aria-label="Solver comparison playback"></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- LOCAL KERNELS: each constraint block gathers from joint space, is differentiated on its own, and scatters back -->
+  <section class="sec" id="local" aria-label="Reverse-mode autodiff">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">Reverse-mode autodiff</p>
+          <h2 class="hx">Gather, Diff,<br>Scatter.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">Using the backward multiplier <span class="tex">\lambda</span> from implicit differentiation, we compute vector–Jacobian products by differentiating scalar contractions of the stationarity residual with <span class="tex">\lambda</span>. Reverse-mode autodiff computes these products <b>without forming full Jacobian matrices.</b></p>
+      </div>
+      <figure class="lc rv" id="lcFig">
+        <div class="lc-card">
+          <svg class="lc-svg" role="img" aria-label="Configuration, velocity, the adjoint multiplier, and converged acceleration provide inputs to four constraint computations: two adjacent contacts, a joint equality illustrated by two joint arms with an equals sign between them, and a joint limit. Configuration determines the Jacobian and constraint geometry. Reverse-mode autodiff computes vector–Jacobian products, and their contributions are scattered back and summed at shared joints."></svg>
+          <div class="lc-steps" role="group" aria-label="Replay a constraint operation">
+            <button type="button" class="lc-step" data-k="0">Gather</button><i aria-hidden="true">→</i>
+            <button type="button" class="lc-step" data-k="1">Differentiate</button><i aria-hidden="true">→</i>
+            <button type="button" class="lc-step" data-k="2">Scatter</button>
+          </div>
+        </div>
+        <div class="playback lc-ctl" role="group" aria-label="Gather, differentiate, scatter playback"></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- CUSTOM VJPS: two views of the same tree, with paired operations. -->
+  <section class="sec" id="tree" aria-labelledby="tree-title">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">Custom VJPs</p>
+          <h2 class="hx" id="tree-title">Sums become broadcasts.<br>Broadcasts become sums.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">Dynamic loops in kinematic and inertial tree recursions can cause autodiff to miss derivatives. We use <b>custom analytic derivatives to reverse each sweep</b> and autodiff for local per-body computations.</p>
+      </div>
+      <figure class="tr rv" id="trFig" aria-label="Forward and backward sweeps of the same body tree">
+        <div class="tr-card">
+          <div class="tr-pass">
+            <h3>Forward</h3>
+            <svg class="tr-svg" role="img" aria-label="Motion propagates down the kinematic tree from the fixed base. Each body computes its force and the forces add up toward the base."></svg>
+          </div>
+          <div class="tr-pass back">
+            <h3>Backward</h3>
+            <svg class="tr-svg" role="img" aria-label="The same kinematic tree in reverse mode. Force cotangents travel down, each body computes its force VJP, and contributions add up toward the root."></svg>
+          </div>
+          <div class="tr-steps" role="group" aria-label="Replay a forward operation or its reverse">
+            <button type="button" data-step="0" aria-label="Forward, broadcast motion">broadcast</button>
+            <button type="button" data-step="1" aria-label="Forward, compute the local force">local force</button>
+            <button type="button" data-step="2" aria-label="Forward, sum forces">sum</button>
+            <button type="button" class="back" data-step="3" aria-label="Backward, broadcast force cotangents">broadcast</button>
+            <button type="button" class="back" data-step="4" aria-label="Backward, compute the force VJP">force VJP</button>
+            <button type="button" class="back" data-step="5" aria-label="Backward, sum contributions over each subtree">sum</button>
+          </div>
+        </div>
+        <div class="playback tr-ctl" role="group" aria-label="Kinematic tree playback"></div>
+      </figure>
+    </div>
+  </section>
+
+  <!-- THE MATH: the backward pass in four equations -->
+  <section class="sec" id="math" aria-label="The math">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">The math</p>
+          <h2 class="hx">The backward pass<br>in four equations.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">For <span class="tex">\bm y = f(\bm x)</span>, reverse mode uses a <span class="term">vector–Jacobian</span> product (VJP) to map the output <span class="term">cotangent <span class="tex">\adj{\bm y}</span></span> to the input <span class="term">cotangent <span class="tex">\adj{\bm x} = \left(\partial\bm y/\partial\bm x\right)^{\!\top}\adj{\bm y}</span></span>.</p>
+      </div>
+      <ol class="mx rv">
+        <li class="mx-row">
+          <div class="mx-txt">
+            <h3>Acceleration from the forward pass</h3>
+            <p>MuJoCo’s Newton solver iteratively minimizes the convex objective <span class="tex">C</span> to find the unique acceleration <span class="tex">\dot{\bm v}^{*}</span>. The objective is globally <span class="tex">\mathrm{C}^1</span> and piecewise <span class="tex">\mathrm{C}^2</span>. The first term penalizes deviations from the smooth acceleration, and the second penalizes the constraint acceleration residual <span class="tex">\bm y = J\bm x - \bm a_{\mathrm{ref}}</span>.</p>
+          </div>
+          <div class="mx-eq tex d">\begin{aligned} \dot{\bm v}^{*} &= \argmin_{\bm x}\; C(\bm x) \\ C(\bm x) &= \underbrace{\tfrac12\left\lVert \bm x - M^{-1}(\bm\tau-\bm c)\right\rVert_M^2}_{\text{Gauss's principle}} + \underbrace{s\!\left(J\bm x-\bm a_{\mathrm{ref}}\right)}_{\text{soft constraint}} \end{aligned}</div>
+        </li>
+        <li class="mx-row key">
+          <div class="mx-txt">
+            <h3>Split the backward step’s VJP</h3>
+            <p>Autodiff through the integrator <span class="tex">\mathcal I</span> captures how the step inputs <span class="tex">\bm\theta = (\bm q, \bm v, \bm u, \Theta)</span> directly affect the next state <span class="tex">\bm z</span>. To compute the contribution through the acceleration <span class="tex">\dot{\bm v}^{*}</span>, we implicitly differentiate the first-order optimality condition <span class="tex">\nabla_{\bm x} C = 0</span>.</p>
+          </div>
+          <div class="mx-eq tex d">\adj{\bm\theta} = \underbrace{\left(\frac{\partial\mathcal I}{\partial\bm\theta}\right)^{\!\top}\adj{\bm z}}_{\text{autodiff}} \; \underbrace{-\left(\frac{\partial\nabla_{\bm x}C}{\partial\bm\theta}\right)^{\!\top}\lambda}_{\text{implicit}}</div>
+        </li>
+        <li class="mx-row key">
+          <div class="mx-txt">
+            <h3>Solve for the backward multiplier</h3>
+            <p>We reassemble the Hessian <span class="tex">H</span> at the converged acceleration. The integrator’s VJP supplies the acceleration cotangent <span class="tex">\adj{\dot{\bm v}}^{*}</span>. With the <a href="https://en.wikipedia.org/wiki/Adjoint_state_method">adjoint (state) method</a>, one linear solve gives the multiplier <span class="tex">\lambda</span> for all step inputs without storing solver iterates.</p>
+          </div>
+          <div class="mx-eq tex d">H\lambda = \adj{\dot{\bm v}}^{*}, \qquad H = M + J^{\top}\nabla^2 s(\bm y)\,J \succ 0</div>
+        </li>
+        <li class="mx-row key">
+          <div class="mx-txt">
+            <h3>Compute step-input cotangents</h3>
+            <p>With <span class="tex">\bm x = \dot{\bm v}^{*}</span> and <span class="tex">\lambda</span> fixed, we write <span class="tex">\lambda^{\top}\nabla_{\bm x} C</span> as a sum of scalar contractions <span class="tex">\phi_k</span>. For each term, we gather the inputs <span class="tex">\bm\xi_k</span>, differentiate <span class="tex">\phi_k</span> to obtain <span class="tex">\adj{\bm\xi}_k</span>, and scatter the contributions to position, velocity, control, and model parameters. Including time integration gives <span class="tex">\adj{\bm\theta} = (\partial\mathcal I/\partial\bm\theta)^{\!\top}\adj{\bm z} + \adj{\bm\theta}_{\lambda}</span>.</p>
+          </div>
+          <div class="mx-eq tex d">\begin{aligned}
+            \adj{\bm\theta}_{\lambda}
+            &= -\nabla_{\bm\theta}\sum_k \phi_k\bigl(\underbrace{\bm\xi_k(\bm\theta;\lambda,\dot{\bm v}^{*})}_{\text{gather}}\bigr) \\
+            &= -\sum_k \left(\frac{\partial\bm\xi_k}{\partial\bm\theta}\right)^{\!\top} \underbrace{\nabla_{\bm\xi_k}\phi_k}_{\text{diff}} \\
+            &= -\sum_k \underbrace{\left(\frac{\partial\bm\xi_k}{\partial\bm\theta}\right)^{\!\top}\adj{\bm\xi}_k}_{\text{scatter}}
+          \end{aligned}</div>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <!-- RESULTS -->
+  <section class="sec band" id="results">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">Results</p>
+          <h2 class="hx">Optimization<br>through contact.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">We evaluate on initial value problems, open-loop trajectory optimization, and system identification. All objectives are optimized with Adam, using simulation gradients from our hybrid backward method.</p>
+      </div>
+      <div id="groups"></div>
+      <a class="more" href="https://etaoxing.com/reports/diff_mjw/diff_mjw_demos.html">All demos
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
+    </div>
+  </section>
+
+  <dialog class="player" id="player" aria-labelledby="playerTitle" aria-describedby="playerFoot">
+    <div class="player-head"><span id="playerTitle"></span>
+      <button class="icon-btn" type="button" id="playerClose" aria-label="Close"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button></div>
+    <video id="playerVideo" aria-labelledby="playerTitle" controls muted loop playsinline preload="none"></video>
+    <div class="player-empty" id="playerEmpty" role="status" hidden>
+      <div>The video couldn’t load. <a href="https://etaoxing.com/reports/diff_mjw/diff_mjw_demos.html">Open the demo gallery</a></div>
+    </div>
+    <p class="player-foot" id="playerFoot"></p>
+  </dialog>
+
+  <!-- PERFORMANCE -->
+  <section class="sec" id="performance">
+    <div class="wrap">
+      <div class="braced rv">
+        <div>
+          <p class="eyebrow">Performance</p>
+          <h2 class="hx">Scaling the<br>backward pass.</h2>
+        </div>
+        <div class="brace" aria-hidden="true"><i></i><i></i></div>
+        <p class="lede">Go1 jump on one RTX 5090, against MuJoCo XLA with the same number of solver iterations.</p>
+      </div>
+      <div class="perf rv">
+        <div class="chart-card">
+          <div class="chart-top">
+            <h3 id="chartTitle">Backward step</h3>
+            <div class="seg" role="group" aria-label="Metric">
+              <button type="button" data-metric="backward" aria-pressed="true">Time</button>
+              <button type="button" data-metric="memory" aria-pressed="false">Memory</button>
+            </div>
+          </div>
+          <div class="legend"><span><i style="background:var(--s-warp)"></i>MJWarp (ours)</span><span><i style="background:var(--s-mjx)"></i>MuJoCo XLA</span></div>
+          <div class="plot" id="plot"></div>
+          <details class="data"><summary>Data</summary><div id="table"></div></details>
+        </div>
+        <div class="ratios">
+          <div class="ratio">
+            <div><div class="v">57×</div><div class="k">faster backward step at 1,024 worlds</div></div>
+            <dl><dt class="us">MJWarp</dt><dd>1.21 ms</dd><dt>MuJoCo XLA</dt><dd>68.4 ms</dd></dl>
+          </div>
+          <div class="ratio">
+            <div><div class="v">24×</div><div class="k">lower peak GPU memory at 1,024 worlds</div></div>
+            <dl><dt class="us">MJWarp</dt><dd>1.0 GiB</dd><dt>MuJoCo XLA</dt><dd>24.3 GiB</dd></dl>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIDE BY SIDE -->
+  <section class="sec band" id="side">
+    <div class="wrap">
+      <h2 class="hx center rv">Side by side.</h2>
+      <div class="ctable rv">
+        <div class="ccols"><div><h3>MuJoCo XLA</h3><p>autodiff in JAX</p></div><div><h3 class="us">MJWarp</h3><p>hybrid analytic</p></div></div>
+        <div class="crow"><h4>Gradient of the constraint solve</h4><div class="ccols"><div><b>Unrolled</b>every solver iteration</div><div><b>Implicit</b>one linear solve</div></div></div>
+        <div class="crow"><h4>Backward step, 1,024 worlds</h4><div class="ccols"><div><b>68.4 ms</b></div><div><b>1.21 ms</b></div></div></div>
+        <div class="crow"><h4>Peak GPU memory, 1,024 worlds</h4><div class="ccols"><div><b>24.3 GiB</b></div><div><b>1.0 GiB</b></div></div></div>
+        <div class="crow"><h4>160 optimizer updates, 1,024 worlds</h4><div class="ccols"><div><b>1 h 26 min</b></div><div><b>2 min 7 s</b></div></div></div>
+        <div class="crow"><h4>Largest batch tested with 10 Newton iterations</h4><div class="ccols"><div><b>1,024</b>at 24.3 GiB</div><div><b>16,384</b>at 6.9 GiB</div></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="sec" id="faq">
+    <div class="wrap-copy">
+      <div class="faq-top rv"><h2 class="hx">Q&amp;A</h2><button type="button" id="expandAll">Expand all</button></div>
+      <div class="faq rv">
+        <details><summary>How are gradients computed through contact?</summary><div class="a">
+          <p><b>We differentiate MuJoCo’s penalty-based contact model without adding any smoothing.</b> The constraint force <span class="tex">\bm f = -\nabla s(\bm y)</span> comes from the convex penalty on the constraint acceleration residual <span class="tex">\bm y = J\dot{\bm v}^{*} - \bm a_{\mathrm{ref}}</span>. After the implicit solve, autodiff computes local VJPs of the contact force law and the projections into the contact frame.</p>
+          <p>For supported collision pairs, we replay narrowphase collision detection to differentiate the contact distance, point, and frame with respect to the geometry poses. Custom analytic derivatives then propagate these cotangents through the kinematic tree to the joint positions.</p>
+        </div></details>
+        <details><summary>What happens when contacts change?</summary><div class="a">
+          <p><b>The contact set can change between simulation steps.</b> The backward pass holds each step’s discrete choices fixed, including the contact pairs, constraint states, and geometric features selected by collision detection. At solver convergence, this gives the exact derivative wherever those choices remain locally constant.</p>
+        </div></details>
+        <details><summary>Why not autodiff the whole step in Warp?</summary><div class="a">
+          <p><b>A production-ready backward pass needs to keep pace with the forward simulator.</b> Rewriting forward kernels for autodiff would mean maintaining those changes as the simulator gains new features and optimizations. We keep the backward pass opt-in and leave the forward simulation unchanged.</p>
+          <p>Dynamic loops and in-place updates can cause autodiff to miss derivatives in kinematic and inertial tree recursions. We use custom analytic derivatives for these recursions and implicit differentiation for the constraint solve.</p>
+        </div></details>
+        <details><summary>How does implicit differentiation reduce memory use?</summary><div class="a">
+          <p><b>More Newton iterations do not increase backward memory use.</b> We differentiate the first-order optimality condition at the converged acceleration, so we can discard the solver’s iteration history. We reassemble the Hessian <span class="tex">H</span> at that acceleration and solve <span class="tex">H\lambda = \adj{\dot{\bm v}}^{*}</span> once per world per step. All step-input VJPs reuse the backward multiplier <span class="tex">\lambda</span>.</p>
+        </div></details>
+        <details><summary>How was MuJoCo XLA (MJX) configured for the benchmark?</summary><div class="a">
+          <p><b>For Go1 Jump, both engines used a budget of 10 Newton iterations and 20 line-search iterations with warmstart enabled.</b> In the version we tested, <a href="https://github.com/google-deepmind/mujoco/issues/2259">MJX’s dynamic solver loop</a> prevented reverse-mode differentiation with multiple iterations. We replaced the outer loop with a differentiable scan, which requires static allocation. We skipped MJX batches of 2,048 worlds and above to stay within the GPU memory budget.</p>
+          <p>With one Newton iteration, four line-search iterations, and warmstart disabled, MJWarp’s backward step was 6.7× faster than unmodified MJX at 1,024 worlds. Implicit differentiation assumes convergence, which may take more than one Newton iteration.</p>
+        </div></details>
+        <details><summary>What does the backward pass compute?</summary><div class="a">
+          <p><b>It maps next-state cotangents to cotangents for the previous state, control, and marked model parameters.</b> One pass processes all worlds in parallel and writes the results to <code>.grad</code> arrays. For parameters shared across worlds, it sums their contributions. Supported parameters include body mass and inertia, armature, damping, friction loss, and contact friction coefficients.</p>
+        </div></details>
+      </div>
+    </div>
+  </section>
+
+  <!-- CITATION -->
+  <section class="sec paper" id="cite">
+    <div class="wrap-copy">
+      <div class="cite-head">
+        <h2>Citation</h2>
+        <button type="button" id="copyBib" aria-live="polite">Copy BibTeX</button>
+      </div>
+      <div class="bib">
+        <pre id="bibtex">@article{xing2026diffmjw,
+  title   = {Hybrid Analytic Differentiability for Physics Simulation},
+  author  = {Xing, Eliot and Heiden, Eric and Macklin, Miles},
+  journal = {arXiv preprint},
+  year    = {2026}
+}</pre>
+      </div>
+    </div>
+  </section>
+</main>
+
+
+<script>
+"use strict";
+
+// Shared video assets used by the hosted demo gallery.
+const DEMO_ROOT = "https://etaoxing.com/reports/diff_mjw/assets_demos";
+
+// assets/envs.jpg is a 4 x 4 sprite of 480 x 200 tiles with 6 px gutters.
+const SPRITE = {src: "assets/envs.jpg", width: 1950, height: 830, tileWidth: 480, tileHeight: 200, gutter: 6, inset: 2};
+
+// Task descriptions copied from https://etaoxing.com/reports/diff_mjw/diff_mjw_demos.html.
+const GROUPS = [
+  {title: "Initial value problems", tasks: [
+    {id: "bounce", title: "Bounce", tile: [0, 0], text: "Optimize a ball's initial velocity through floor and wall contacts toward a target."},
+    {id: "cradle", title: "Cradle", tile: [1, 0], text: "Optimize a ball's initial velocity to transfer energy to move the red ball."},
+    {id: "slide", title: "Slide", tile: [2, 0], text: "Optimize pucks' initial velocities so they stop at the targets through friction."},
+    {id: "dominos", title: "Dominos", tile: [3, 0], text: "Optimize a push force to topple an entire spiral of dominoes."},
+  ]},
+  {title: "Trajectory optimization", tasks: [
+    {id: "go1_jump", title: "Go1 Jump", tile: [0, 2], text: "Optimize controls for a quadruped to jump in-place with a stable landing."},
+    {id: "go1_gallop", title: "Go1 Gallop", tile: [1, 2], text: "Optimize controls for a quadruped to gallop forward quickly."},
+    {id: "go1_handstand", title: "Go1 Handstand", tile: [2, 2], text: "Optimize controls for a quadruped to perform a handstand."},
+    {id: "go1_spin", title: "Go1 Spin", tile: [3, 2], text: "Optimize controls for a quadruped to spin in-place quickly."},
+  ]},
+  {title: "System identification", tasks: [
+    {id: "sysid_incline", title: "Incline friction", tile: [0, 3], text: "Identify surface friction for a box to prevent sliding down an incline."},
+    {id: "sysid_go1", title: "Go1 joint friction", tile: [1, 3], text: "Identify joint friction and damping from a chirped multisine with changing foot contacts."},
+    {id: "sysid_g1", title: "G1 armature", tile: [2, 3], text: "Identify joint armature scale for a humanoid from a recorded dance."},
+    {id: "sysid_franka", title: "Franka inertia", tile: [3, 3], text: "Identify link mass and inertia scales for a tabletop arm from a joint-space chirp."},
+  ]},
+];
+
+// Go1 jump, 10 Newton iterations, from exp_perf_mjx_go1_jump.json: ms per batch step and MiB peak.
+const PERF = {
+  envs: [4, 16, 64, 256, 1024, 2048, 4096, 8192, 16384],
+  series: [
+    {name: "MJWarp", color: "--s-warp",
+      backward: [0.768, 0.847, 0.924, 1.020, 1.206, 1.416, 1.889, 2.987, 5.535],
+      memory: [672, 672, 672, 768, 1024, 1440, 2240, 3872, 7104]},
+    {name: "MuJoCo XLA", color: "--s-mjx",
+      backward: [10.061, 11.192, 13.952, 23.193, 68.367, null, null, null, null],
+      memory: [1280, 1278, 2564, 6924, 24846, null, null, null, null]},
+  ],
+};
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+const motionPreference = matchMedia("(prefers-reduced-motion: reduce)");
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const cssVar = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+function svgEl(name, attrs = {}, parent = null) {
+  const node = document.createElementNS(SVG_NS, name);
+  for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+  if (parent) parent.append(node);
+  return node;
+}
+
+/* ---------- reveal on scroll ---------- */
+(function reveal() {
+  const observer = new IntersectionObserver((entries) => {
+    for (const entry of entries) {
+      if (entry.isIntersecting) { entry.target.classList.add("in"); observer.unobserve(entry.target); }
+    }
+  }, {rootMargin: "0px 0px -12% 0px"});
+  for (const node of document.querySelectorAll(".rv")) observer.observe(node);
+})();
+
+/* ---------- playback shared by the method figures ----------
+   Each figure draws its own time in milliseconds. Seeking always pauses, and
+   moving out of view stops the clock without changing the user's play state. */
+function mountPlayback(root, {duration, stillTime, resetAt = duration, draw}) {
+  const controls = root.querySelector(".playback");
+  controls.append(document.getElementById("playbackControls").content.cloneNode(true));
+  const play = controls.querySelector(".play");
+  const icon = play.querySelector("path");
+  const rail = controls.querySelector("input");
+  const restart = controls.querySelector(".replay");
+  // Only autoplay enters the reset transition. The slider stops on the result.
+  const end = resetAt - 1;
+  const max = Number(rail.max);
+  let elapsed = motionPreference.matches ? stillTime : 0;
+  let playing = !motionPreference.matches, visible = false;
+  let last = null, raf = 0, pauseAt = null, valueText = "";
+
+  function render() {
+    const stage = draw(elapsed, playing);
+    const position = Math.round(max * clamp(elapsed / end));
+    rail.value = position;
+    rail.style.setProperty("--pos", position / max * 100 + "%");
+    const text = stage + ", " + Math.round(100 * position / max) + "%";
+    if (text !== valueText) {
+      rail.setAttribute("aria-valuetext", text);
+      valueText = text;
+    }
+  }
+  function tick(now) {
+    if (last !== null) elapsed += Math.min(100, now - last);
+    last = now;
+    if (pauseAt !== null && elapsed >= pauseAt) return seek(pauseAt);
+    elapsed %= duration;
+    render();
+    raf = requestAnimationFrame(tick);
+  }
+  function sync() {
+    cancelAnimationFrame(raf);
+    last = null;
+    if (playing && visible && !document.hidden) raf = requestAnimationFrame(tick);
+    play.setAttribute("aria-label", playing ? "Pause the animation" : "Play the animation");
+    icon.setAttribute("d", playing ? "M3 1.5h3v11H3zM8 1.5h3v11H8z" : "M3 1.5v11l9.5-5.5z");
+    render();
+  }
+  function start() {
+    if (elapsed >= end) elapsed = 0;
+    playing = true;
+    pauseAt = null;
+    sync();
+  }
+  function stop() {
+    elapsed = Math.min(elapsed, end);
+    playing = false;
+    pauseAt = null;
+    sync();
+  }
+  function seek(t) { elapsed = clamp(t, 0, end); stop(); }
+  function setProgress(p) { seek(clamp(Number(p) || 0) * end); }
+
+  // While playing, jump to a stage. While paused, replay just that stage.
+  function replayStage(from, to) {
+    if (motionPreference.matches && !playing) return seek(to);
+    pauseAt = !playing || pauseAt !== null ? to : null;
+    elapsed = from;
+    playing = true;
+    sync();
+  }
+  play.addEventListener("click", () => playing ? stop() : start());
+  restart.addEventListener("click", () => { elapsed = 0; start(); });
+  rail.addEventListener("pointerdown", stop);
+  rail.addEventListener("input", () => setProgress(rail.valueAsNumber / max));
+  rail.addEventListener("keydown", (event) => {
+    if (event.key === "Home" || event.key === "End") {
+      event.preventDefault();
+      return seek(event.key === "Home" ? 0 : end);
+    }
+    const dir = {ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1}[event.key];
+    if (!dir) return;
+    event.preventDefault();
+    seek(elapsed + dir * (event.shiftKey ? 1000 : 100));
+  });
+  motionPreference.addEventListener("change", () => {
+    if (motionPreference.matches) seek(stillTime);
+  });
+  document.addEventListener("visibilitychange", sync);
+  new IntersectionObserver((entries) => {
+    visible = entries.at(-1).isIntersecting;
+    sync();
+  }).observe(root);
+  sync();
+  return {start, stop, seek, setProgress, replayStage, render, duration};
+}
+
+/* ---------- the key step: two panels ---------- */
+(function twin() {
+  // Gradient descent on C = 1/2 (x - c)^T A (x - c): each eigen-component contracts by RHO.
+  const PHI = -22 * Math.PI / 180;
+  const RHO = [0.74, -0.61];
+  const E1 = [Math.cos(PHI), Math.sin(PHI)], E2 = [-Math.sin(PHI), Math.cos(PHI)];
+  const C = [272, 138], X0 = [116, 262], N = 10;
+  const start = [(X0[0] - C[0]) * E1[0] + (X0[1] - C[1]) * E1[1], (X0[0] - C[0]) * E2[0] + (X0[1] - C[1]) * E2[1]];
+  const iterate = (k) => {
+    const a = start[0] * RHO[0] ** k, b = start[1] * RHO[1] ** k;
+    return [C[0] + a * E1[0] + b * E2[0], C[1] + a * E1[1] + b * E2[1]];
+  };
+  const points = Array.from({length: N + 1}, (_, k) => iterate(k));
+  const pathTo = (k) => "M" + points.slice(0, k + 1).map((p) => p.map((v) => v.toFixed(1)).join(" ")).join("L");
+
+  const panels = [...document.querySelectorAll("#twin svg[data-panel]")].map((svg) => {
+    const bowl = svg.querySelector(".bowl");
+    for (let k = 1; k <= 6; k++) {
+      svgEl("ellipse", {class: "ct-ell", rx: 30 * k, ry: 12.2 * k, transform: `translate(${C[0]} ${C[1]}) rotate(${PHI * 180 / Math.PI})`, opacity: (1.05 - k * 0.12).toFixed(2)}, bowl);
+    }
+    svg.querySelector(".x0").setAttribute("cx", X0[0]);
+    svg.querySelector(".x0").setAttribute("cy", X0[1]);
+    svg.querySelector(".lx0").setAttribute("x", X0[0] - 30);
+    svg.querySelector(".lx0").setAttribute("y", X0[1] + 6);
+    return {svg, path: svg.querySelector(".path"), its: svg.querySelector(".its")};
+  });
+
+  const implicit = panels[1].svg;
+  const xs = implicit.querySelector(".xs");
+  xs.setAttribute("cx", C[0]);
+  xs.setAttribute("cy", C[1]);
+  implicit.querySelector(".lxs").setAttribute("x", C[0] - 34);
+  implicit.querySelector(".lxs").setAttribute("y", C[1] - 14);
+  // The curve of minimizers as the parameter changes, and its tangent at x*.
+  implicit.querySelector(".curve").setAttribute("d", `M${C[0] - 190} ${C[1] + 92}Q${C[0] - 60} ${C[1] - 40} ${C[0]} ${C[1]}T${C[0] + 190} ${C[1] + 20}`);
+  const tan = implicit.querySelector(".tan");
+  tan.setAttribute("d", `M${C[0]} ${C[1]}L${C[0] + 92} ${C[1] - 30}`);
+  tan.style.strokeDasharray = 100;
+  const curve = implicit.querySelector(".curve");
+  const label = implicit.querySelector(".lxs");
+  const blocks = document.querySelector('[data-blocks="unroll"]');
+
+  // Keep both panels on one clock, including the solution reveal and memory
+  // blocks. A paused frame must look the same whether reached by play or seek.
+  const STEP = 420, SOLVED = STEP * (N + 1), CYCLE = SOLVED + 2600;
+  const markers = panels.map(({its}) => points.slice(1).map(([x, y]) =>
+    svgEl("circle", {class: "it", cx: x.toFixed(1), cy: y.toFixed(1), r: 4.5}, its)));
+  const memory = Array.from({length: N}, () => Object.assign(document.createElement("span"), {className: "blk"}));
+  const pop = (u) => u * (4.2 - 5.4 * u + 2.2 * u * u);
+  let previous = -1;
+  function draw(t) {
+    const k = Math.min(N, Math.floor(t / STEP));
+    if (k !== previous) {
+      const path = pathTo(k);
+      panels.forEach((panel, i) => {
+        panel.path.setAttribute("d", path);
+        markers[i].forEach((dot, j) => dot.toggleAttribute("hidden", j >= k));
+      });
+      const shown = memory.slice(0, k);
+      for (const block of shown) block.removeAttribute("style");
+      blocks.replaceChildren(...shown);
+      previous = k;
+    }
+    if (k > 0) {
+      const u = clamp((t - k * STEP) / 300);
+      memory[k - 1].style.transform = "scale(" + (.4 + .6 * pop(u)) + ")";
+      memory[k - 1].style.opacity = u;
+    }
+    const reveal = clamp((t - SOLVED) / 500);
+    xs.style.transform = "scale(" + pop(reveal) + ")";
+    label.style.opacity = clamp((t - SOLVED) / 400);
+    curve.style.opacity = .8 * reveal;
+    tan.style.strokeDashoffset = 100 * (1 - clamp((t - SOLVED) / 700)) ** 3;
+    return t >= SOLVED ? "Converged solution" : "Iteration " + k + " of " + N;
+  }
+  const root = document.getElementById("twin");
+  root.twinFigure = mountPlayback(root, {duration: CYCLE, stillTime: SOLVED + 900, draw});
+})();
+
+/* ---------- local kernels: gather, differentiate, scatter ----------
+   Schematic of the constraint VJP: a legged robot's joint space (a 6-DOF floating
+   base, then four 3-DOF legs) feeds local contact, joint-equality, and joint-limit
+   computations. Contacts gather from ancestor chains; the equality gathers its
+   two coupled joints, and the limit gathers one joint. Each block uses reverse-mode
+   autodiff and scatters cotangents back; shared cells collect one chip per block.
+   render(t) is a pure function of the loop time t in ms. */
+function mountLocalFigure(root) {
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = root.querySelector(".lc-svg");
+  const steps = [...root.querySelectorAll(".lc-step")];
+  const ease = (p) => p < 0.5 ? 4 * p * p * p : 1 - (-2 * p + 2) ** 3 / 2;
+  const back = (p) => 1 + 2.2 * (p - 1) ** 3 + 1.2 * (p - 1) ** 2;
+  const el = (name, attrs, parent) => {
+    const node = document.createElementNS(NS, name);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    parent.append(node);
+    return node;
+  };
+
+  const GROUPS = [6, 3, 3, 3, 3];
+  const span = (a, n) => Array.from({length: n}, (_, i) => a + i);
+  const base = span(0, 6), leg = (k) => span(6 + 3 * k, 3);
+  const BLOCKS = [
+    {label: "Contact", glyph: "cone", chain: [...base, ...leg(0)]},
+    {label: "Contact", glyph: "cone", chain: [...base, ...leg(3)]},
+    {label: "Equality", glyph: "equality", chain: [leg(1)[1], leg(2)[1]]},
+    {label: "Limit", glyph: "limit", chain: [leg(2)[1]]},
+  ];
+
+  // Timeline in ms: gather, differentiate, scatter, hold the result, fade, repeat.
+  const T = {gather: 300, diff: 2000, scatter: 3150, hold: 5350, fade: 7300, cycle: 8000, fly: 950};
+  const END = T.hold + 600;
+  const stageTimes = [T.gather, T.diff, T.scatter];
+  const stageEnds = [T.diff - 1, T.scatter - 1, T.hold - 1];
+
+  const gathers = [], scatters = [], slotAt = [];
+  BLOCKS.forEach((block, k) => {
+    block.chain.forEach((cell, j) => {
+      gathers.push({k, cell, t0: T.gather + k * 50 + j * 35});
+      scatters.push({k, cell, t0: T.scatter + k * 220 + j * 30});
+    });
+    // The three gathered slots fill as the wave of values arrives.
+    const arrive = gathers.filter((d) => d.k === k).map((d) => d.t0 + T.fly);
+    const n = arrive.length;
+    slotAt[k] = [0, 1, 2].map((s) => arrive[Math.ceil((s + 1) * n / 3) - 1]);
+    for (let s = 1; s < 3; s++) slotAt[k][s] = Math.max(slotAt[k][s], slotAt[k][s - 1] + 80);
+  });
+  // Contributions to a shared cell stack up in arrival order.
+  const count = {};
+  for (const d of [...scatters].sort((a, b) => a.t0 - b.t0)) d.chip = count[d.cell] = (count[d.cell] ?? -1) + 1;
+
+  const LAYOUTS = {
+    wide: {
+      w: 1000, h: 332, dot: 3.5, trail: 2, ring: 6,
+      strip: {y: 0, h: 96, r: 8, x0: 210, x1: 972, cellH: 56, gap: 8, ggap: 22, pad: 4, cgap: 3, title: [30, 50], sub: [30, 76]},
+      kern: {y: 200, w: 176, h: 128, r: 8, slot: 16, slotGap: 8, slotY: 20, glyphY: 74, glyphS: 1, labelY: 115},
+    },
+    narrow: {
+      w: 340, h: 300, dot: 2.6, trail: 1.5, ring: 3,
+      label: [2, 14],
+      strip: {y: 26, h: 72, r: 6, x0: 10, x1: 330, cellH: 50, gap: 3, ggap: 9, pad: 2.5, cgap: 2},
+      kern: {y: 186, w: 76, h: 112, r: 6, slot: 12, slotGap: 5, slotY: 15, glyphY: 57, glyphS: 0.8, labelY: 97},
+    },
+  };
+
+  function glyph(kind, parent, cls) {
+    const g = el("g", {class: cls}, parent);
+    if (kind === "cone") {
+      el("path", {d: "M-22 15H22M0 15L-15 -11M0 15L15 -11"}, g);
+      el("ellipse", {cx: 0, cy: -11, rx: 15, ry: 4.5}, g);
+    } else if (kind === "equality") {
+      el("title", {}, g).textContent = "Joint equality: coupled joint angles";
+      el("path", {d: "M-24 15H-12M6 15H18M-18 15L-10 -11M12 15L20 -11M-5 -4H7M-5 4H7"}, g);
+      for (const [cx, cy] of [[-18, 15], [12, 15]]) {
+        el("circle", {class: "pv", cx, cy, r: 3}, g);
+      }
+    } else {
+      el("path", {d: "M-18 15H22M-14 15A30 30 0 0 1 4 -12M0 -18L8 -6"}, g);
+      el("path", {d: "M-14 15L4 -10"}, g);
+      el("circle", {class: "pv", cx: -14, cy: 15, r: 3}, g);
+    }
+    return g;
+  }
+
+  let L = null, P = null;
+  function build(name) {
+    L = LAYOUTS[name];
+    const S = L.strip, K = L.kern;
+    svg.replaceChildren();
+    svg.dataset.layout = name;
+    svg.setAttribute("viewBox", `0 0 ${L.w} ${L.h}`);
+    P = {cells: [], kernels: [], gathers: [], scatters: []};
+
+    el("rect", {class: "lc-node", x: 0, y: S.y, width: L.w, height: S.h, rx: S.r}, svg);
+    if (S.title) {
+      el("text", {class: "lc-t", x: S.title[0], y: S.title[1] + S.y}, svg).textContent = "Joint space";
+      const inputs = el("text", {class: "lc-m", x: S.sub[0], y: S.sub[1] + S.y}, svg);
+      inputs.textContent = "q, v, v̇";
+      el("tspan", {"font-size": 12, "baseline-shift": "super"}, inputs).textContent = "*";
+      el("tspan", {}, inputs).textContent = ", λ";
+    } else {
+      el("text", {class: "lc-s", x: L.label[0], y: L.label[1]}, svg).textContent = "Joint space";
+    }
+
+    // Joint-space cells, grouped by body: base, then one group per leg.
+    const n = GROUPS.reduce((a, b) => a + b);
+    const cw = (S.x1 - S.x0 - (n - GROUPS.length) * S.gap - (GROUPS.length - 1) * S.ggap) / n;
+    const chipH = (S.cellH - 2 * S.pad - 2 * S.cgap) / 3;
+    const y0 = S.y + (S.h - S.cellH) / 2;
+    let x = S.x0;
+    GROUPS.forEach((size) => {
+      for (let i = 0; i < size; i++) {
+        const c = {x, y: y0, w: cw, h: S.cellH, cx: x + cw / 2, cy: y0 + S.cellH / 2, chips: []};
+        el("rect", {class: "lc-cell", x, y: y0, width: cw, height: S.cellH, rx: Math.min(3, cw / 3)}, svg);
+        c.hot = el("rect", {class: "lc-hot", x, y: y0, width: cw, height: S.cellH, rx: Math.min(3, cw / 3), opacity: 0}, svg);
+        for (let s = 0; s < 3; s++) {
+          const cy = y0 + S.cellH - S.pad - chipH / 2 - s * (chipH + S.cgap);
+          const box = {x: x + S.pad, y: cy - chipH / 2, w: cw - 2 * S.pad, h: chipH, r: Math.min(2, chipH / 3)};
+          const node = el("rect", {class: "lc-chip", x: box.x, y: box.y, width: box.w, height: box.h, rx: box.r, opacity: 0}, svg);
+          c.chips.push({node, cy, box});
+        }
+        P.cells.push(c);
+        x += cw + (i < size - 1 ? S.gap : S.ggap);
+      }
+    });
+
+    // One kernel per block, spread evenly under the strip.
+    const step = (L.w - K.w) / (BLOCKS.length - 1);
+    BLOCKS.forEach((block, k) => {
+      const kx = k * step, cx = kx + K.w / 2, ky = K.y, r = K.r;
+      const node = {cx, port: [cx, ky + K.slotY + K.slot / 2], slots: []};
+      el("rect", {class: "lc-node", x: kx, y: ky, width: K.w, height: K.h, rx: r}, svg);
+      node.glow = el("rect", {class: "lc-glow", x: kx, y: ky, width: K.w, height: K.h, rx: r, opacity: 0}, svg);
+      node.trace = ["0 1", "0 0"].map((sweep) => {
+        const side = sweep === "0 1" ? kx + K.w : kx, dir = sweep === "0 1" ? -1 : 1;
+        const d = `M${cx} ${ky}H${side + dir * r}A${r} ${r} 0 ${sweep} ${side} ${ky + r}V${ky + K.h - r}A${r} ${r} 0 ${sweep} ${side + dir * r} ${ky + K.h}H${cx}`;
+        return el("path", {class: "lc-trace", d, pathLength: 1, "stroke-dasharray": "0 2", opacity: 0}, svg);
+      });
+      [-1, 0, 1].forEach((i) => {
+        const sx = cx + i * (K.slot + K.slotGap) - K.slot / 2, sy = ky + K.slotY, a = {x: sx, y: sy, width: K.slot, height: K.slot, rx: K.slot / 8};
+        el("rect", {class: "lc-slot", ...a}, svg);
+        node.slots.push({g: el("rect", {class: "lc-slot-g", ...a, opacity: 0}, svg), a: el("rect", {class: "lc-slot-a", ...a, opacity: 0}, svg)});
+      });
+      const gy = ky + K.glyphY, place = `translate(${cx} ${gy}) scale(${K.glyphS})`;
+      node.gray = glyph(block.glyph, el("g", {transform: place}, svg), "lc-gly");
+      node.place = place;
+      node.pivot = block.glyph === "cone" ? [0, 15] : block.glyph === "equality" ? [-3, 15] : [-14, 15];
+      node.green = glyph(block.glyph, el("g", {transform: place}, svg), "lc-gly a");
+      node.green.setAttribute("opacity", 0);
+      el("text", {class: "lc-s", x: cx, y: ky + K.labelY, "text-anchor": "middle"}, svg).textContent = block.label;
+      P.kernels.push(node);
+    });
+
+    // Moving values: gray down into the kernels, green back up into the cells.
+    const curve = (a, b) => {
+      const k = (b[1] - a[1]) * 0.55;
+      return [a, [a[0], a[1] + k], [b[0], b[1] - k], b];
+    };
+    const flyer = (cls) => ({
+      trail: el("path", {class: `lc-trail ${cls}`, "stroke-width": L.trail, opacity: 0}, svg),
+      dot: el("circle", {class: `lc-dot ${cls}`, r: L.dot, opacity: 0}, svg),
+    });
+    for (const d of gathers) {
+      const c = P.cells[d.cell];
+      P.gathers.push({...d, ...flyer(""), path: curve([c.cx, c.cy], P.kernels[d.k].port)});
+    }
+    for (const d of scatters) {
+      const c = P.cells[d.cell], chip = c.chips[d.chip];
+      const to = [c.cx, chip.cy];
+      P.scatters.push({...d, ...flyer("a"), path: curve(P.kernels[d.k].port, to), to, box: chip.box,
+        ring: el("rect", {class: "lc-ring", opacity: 0}, svg)});
+    }
+
+    // Without motion, faint wires stand in for the flights; they pass under the cards.
+    if (motionPreference.matches) {
+      const wires = el("g", {}, svg);
+      svg.prepend(wires);
+      for (const d of gathers) {
+        const c = P.cells[d.cell], [a, b, e, f] = curve([c.cx, c.y + c.h], P.kernels[d.k].port);
+        el("path", {class: "lc-wire", d: `M${a}C${b} ${e} ${f}`}, wires);
+      }
+    }
+  }
+
+  const bez = ([a, b, c, d], u) => {
+    const v = 1 - u, w0 = v * v * v, w1 = 3 * v * v * u, w2 = 3 * v * u * u, w3 = u * u * u;
+    return [w0 * a[0] + w1 * b[0] + w2 * c[0] + w3 * d[0], w0 * a[1] + w1 * b[1] + w2 * c[1] + w3 * d[1]];
+  };
+  function fly(f, t) {
+    const p = (t - f.t0) / T.fly;
+    if (p <= 0 || p >= 1) {
+      if (f.on) { f.dot.setAttribute("opacity", 0); f.trail.setAttribute("opacity", 0); f.on = false; }
+      return;
+    }
+    f.on = true;
+    const [x, y] = bez(f.path, ease(p));
+    f.dot.setAttribute("cx", x.toFixed(1));
+    f.dot.setAttribute("cy", y.toFixed(1));
+    f.dot.setAttribute("opacity", (clamp(p / 0.08) * clamp((1 - p) / 0.1)).toFixed(3));
+    const pts = [0, 1, 2, 3, 4, 5].map((i) => bez(f.path, ease(clamp(p - 0.16 * i / 5))).map((v) => v.toFixed(1)).join(" "));
+    f.trail.setAttribute("d", "M" + pts.join("L"));
+    f.trail.setAttribute("opacity", (0.45 * clamp((1 - p) / 0.2)).toFixed(3));
+  }
+  const set = (node, key, value) => { const v = typeof value === "number" ? value.toFixed(3) : value; if (node.getAttribute(key) !== v) node.setAttribute(key, v); };
+
+  let phase = null;
+  function render(t) {
+    const fade = 1 - clamp((t - T.fade) / (T.cycle - T.fade - 120));
+
+    // Gather: the chain's cells pulse as their values leave.
+    const hot = new Array(P.cells.length).fill(0);
+    for (const f of P.gathers) {
+      fly(f, t);
+      const u = (t - f.t0) / 420;
+      if (u > 0 && u < 1) hot[f.cell] = Math.max(hot[f.cell], 0.55 * Math.sin(Math.PI * u));
+    }
+    P.cells.forEach((c, i) => set(c.hot, "opacity", hot[i]));
+
+    // Differentiate: the border traces in green, the glyph tips, the slots turn green.
+    P.kernels.forEach((node, k) => {
+      const d0 = T.diff + k * 70;
+      const lit = clamp((t - d0 - 80) / 220) * fade;
+      node.slots.forEach((slot, s) => {
+        set(slot.g, "opacity", clamp((t - slotAt[k][s]) / 160) * fade);
+        set(slot.a, "opacity", clamp((t - d0 - 420 - s * 110) / 160) * fade);
+      });
+      for (const path of node.trace) {
+        set(path, "stroke-dasharray", `${(1.02 * ease(clamp((t - d0) / 650))).toFixed(4)} 2`);
+        set(path, "opacity", t > d0 ? fade : 0);
+      }
+      set(node.glow, "opacity", 0.07 * lit);
+      set(node.green, "opacity", lit);
+      set(node.gray, "opacity", 1 - lit);
+      const u = clamp((t - d0 - 300) / 850);
+      const angle = 11 * Math.sin(2 * Math.PI * u) * (1 - u);
+      set(node.green, "transform", `rotate(${angle.toFixed(2)} ${node.pivot[0]} ${node.pivot[1]})`);
+    });
+
+    // Scatter: each green value lands as one chip; shared cells stack them.
+    for (const f of P.scatters) {
+      fly(f, t);
+      const u = t - f.t0 - T.fly;
+      const chip = P.cells[f.cell].chips[f.chip];
+      if (u < 0) { set(chip.node, "opacity", 0); set(f.ring, "opacity", 0); continue; }
+      const s = back(clamp(u / 260)), [cx, cy] = f.to;
+      set(chip.node, "opacity", fade);
+      set(chip.node, "transform", s >= 0.999 ? "" : `translate(${cx} ${cy}) scale(${s.toFixed(3)}) translate(${-cx} ${-cy})`);
+      // A chip-shaped halo marks each "+1".
+      const v = clamp(u / 480);
+      if (v < 1) {
+        const g = L.ring * (1 - (1 - v) ** 2), b = f.box;
+        set(f.ring, "x", b.x - g); set(f.ring, "y", b.y - g);
+        set(f.ring, "width", b.w + 2 * g); set(f.ring, "height", b.h + 2 * g); set(f.ring, "rx", b.r + g);
+      }
+      set(f.ring, "opacity", v < 1 ? 0.7 * (1 - v) : 0);
+    }
+
+    // All three labels light together while the completed result holds.
+    const now = t < T.gather - 150 || t >= T.fade ? -1 : t < T.diff ? 0 : t < T.scatter ? 1 : t < T.hold ? 2 : 3;
+    if (now !== phase) {
+      phase = now;
+      steps.forEach((node, i) => {
+        node.classList.toggle("on", now === 3 || now === i);
+        node.setAttribute("aria-pressed", now === i);
+      });
+    }
+    return now < 0 ? "Joint space" : now === 3 ? "Accumulated contributions" : steps[now].textContent;
+  }
+
+  const pick = () => root.clientWidth >= 880 ? "wide" : "narrow";
+  build(pick());
+  const player = mountPlayback(root, {duration: T.cycle, resetAt: T.fade, stillTime: END, draw: render});
+  steps.forEach((button, i) => button.addEventListener("click", () => player.replayStage(stageTimes[i], stageEnds[i])));
+  function rebuild() {
+    build(pick());
+    player.render();
+  }
+  new ResizeObserver(() => {
+    if (pick() !== svg.dataset.layout) rebuild();
+  }).observe(root);
+  motionPreference.addEventListener("change", rebuild);
+  root.localFigure = player;
+  return player;
+}
+mountLocalFigure(document.getElementById("lcFig"));
+
+/* ---------- tree sweeps: custom VJPs ---------- */
+// The forward and backward views share every parent, slot and depth. Only the
+// information travelling along a branch changes direction.
+function mountTreeFigure(root) {
+  const card = root.querySelector(".tr-card");
+  const views = [...card.querySelectorAll(".tr-svg")];
+  const matrix = card.querySelector(".tr-steps");
+  const steps = [...matrix.querySelectorAll("button")];
+  // The fixed base connects to one body. Its left branch forks again and its right branch ends.
+  const parents = [-1, 0, 1, 1, 2, 2];
+  const slots = [0, 0, -.74, 1.12, -1.48, .08];
+  const depth = [0], size = parents.map((_,i) => i ? 1 : 0);
+  for (let i = 1; i < parents.length; i++) depth[i] = 1 + depth[parents[i]];
+  for (let i = parents.length-1; i > 0; i--) size[parents[i]] += size[i];
+  const levels = Math.max(...depth);
+  // Six stages in execution order. During the backward pass, the left
+  // view holds the matching forward stage as a reference.
+  const duration = 12000, resetAt = duration - 700;
+  const times = [0, 1900, 2800, 4250, 6400, 7300, duration];
+  const still = [1870, 2730, 4200, 6370, 7230, 9400];
+  const connectors = [];
+  const span = (t, start, length) => clamp((t - start) / length);
+  const ease = u => u * u * (3 - 2 * u);
+  const fade = (t, start, length) => ease(span(t, start, length));
+  const pulse = (t, at, length = 350) => Math.sin(Math.PI * span(t, at, length));
+  const round = x => Math.round(x * 1000) / 1000;
+  const mix = (a,b,p) => a + (b - a) * p;
+
+  function attr(el, key, value) {
+    const next = String(value);
+    if (el.getAttribute(key) !== next) el.setAttribute(key, next);
+  }
+  function opacity(el, value) { attr(el, "opacity", round(value)); }
+  function make(parent, tag, attrs = {}) {
+    const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attrs)) attr(el, name, value);
+    parent.append(el);
+    return el;
+  }
+
+  // The reverse of a force sum follows the very same curve in reverse.
+  // A broadcast carries a ring. A sum carries a dot sized by subtree area.
+  function makeArrow(group, source, target, control, radius, weight, up, count) {
+    function edge(node) {
+      const dx = control.x - node.x, dy = control.y - node.y;
+      const step = (node.reach + 1.55 * weight) / Math.hypot(dx,dy);
+      return {x: node.x + step * dx, y: node.y + step * dy};
+    }
+    const a = edge(source), b = edge(target);
+    const angle = Math.atan2(b.y - control.y, b.x - control.x);
+    const head = Math.min(4.25 * weight, .32 * Math.hypot(a.x-b.x,a.y-b.y));
+    const g = make(group, "g", {class: up ? "up" : "down", opacity: 0});
+    const trail = make(g, "path", {class:"trail", "stroke-width":weight, pathLength:1, "stroke-dasharray":"1 1",
+      d:"M" + a.x + " " + a.y + " Q" + control.x + " " + control.y + " " + b.x + " " + b.y});
+    const tip = make(g, "path", {class:"tip", d:"M0 0L-1 .48V-.48Z"});
+    const pose = "translate(" + b.x + " " + b.y + ") rotate(" + (angle * 180 / Math.PI) + ") scale(";
+    const token = make(g, "circle", {
+      class: up ? "sum" : "broadcast", r: radius * (up ? .305 * Math.sqrt(count) : .405),
+      "stroke-width": weight
+    });
+    const stop = 1 - .54 * head / trail.getTotalLength();
+
+    return function paint(progress, strength) {
+      const u = ease(progress);
+      opacity(g, progress > 0 ? strength : 0);
+      if (!progress || !strength) return;
+      attr(trail, "stroke-dashoffset", round(1 - Math.min(stop,u)));
+      const reveal = fade(progress,.77,.23);
+      attr(tip, "transform", pose + round(head * reveal) + ")");
+      opacity(token, fade(progress,0,.12) * (1 - reveal));
+      if (progress < 1) {
+        const v = 1-u;
+        attr(token, "cx", round(v*v*a.x + 2*v*u*control.x + u*u*b.x));
+        attr(token, "cy", round(v*v*a.y + 2*v*u*control.y + u*u*b.y));
+      }
+    };
+  }
+
+  function build(svg, backward, points, r, weight) {
+    svg.replaceChildren();
+    const links = make(svg,"g"), arrows = make(svg,"g");
+    const limbs = [];
+    for (let i = 1; i < points.length; i++) {
+      const p = points[parents[i]], q = points[i];
+      const guide = make(links, "line", {class:"edge", x1:p.x, y1:p.y, x2:q.x, y2:q.y, "stroke-width":weight*.72});
+      const dx = q.x - p.x, dy = q.y - p.y;
+      const mx = (p.x + q.x)/2, my = (p.y + q.y)/2;
+      const bow = (backward ? -1 : 1) * (Math.sign(dx) || -1) * .13;
+      const down = makeArrow(arrows, p, q, {x:mx - dy*bow, y:my + dx*bow}, r, weight, false, 1);
+      const up = makeArrow(arrows, q, p, {x:mx + dy*bow, y:my - dx*bow}, r, weight, true, size[i]);
+      limbs.push({down,up,guide,level:depth[i]});
+    }
+
+    const anchor = points[0], sq = anchor.reach;
+    const base = make(svg, "rect", {class:"base", x:-sq, y:-sq, width:2*sq, height:2*sq, rx:1.4});
+    const label = make(svg,"text",{x:anchor.x-sq-8, y:anchor.y, dy:".35em",
+      "font-size":clamp(r*.8,11,16), "text-anchor":"end"});
+    label.textContent = "Base";
+
+    const bodies = points.slice(1).map(({x,y},j) => {
+      const i = j+1;
+      const g = make(svg,"g",{class:"body","data-body":i,transform:"translate(" + x + " " + y + ")"});
+      make(g,"circle",{class:"halo",r:r*1.34});
+      const face = make(g,"g");
+      const shell = make(face,"circle",{class:"shell",r,"stroke-width":weight});
+      const ring = make(face,"circle",{class:"broadcast","stroke-width":weight*.94});
+      const dot = make(face,"circle",{class:"solid"});
+      const trace = make(face,"circle",{class:"sweep",r,transform:"rotate(-90)",pathLength:1,"stroke-width":weight*1.6});
+      return {g,face,shell,dot,trace,ring,level:depth[i],total:size[i],offset:(slots[i]+1.48)*68};
+    });
+
+    function draw(time) {
+      const t = time - (backward ? times[4] - times[1] : 0);
+      const live = 1 - fade(time,resetAt,620);
+      const downStart = 245, downHop = 510;
+      const upStart = times[2] + 40, upHop = 440;
+      const downTime = downHop - 45, upTime = upHop - 35;
+      const rootIn = upStart + (levels-1)*upHop + upTime;
+      const matchLocal = backward ? 0 : fade(time,times[4],330);
+      const matchDown = backward ? 0 : fade(time,times[5],350);
+      const downAlpha = live * (1 - fade(t,times[1],810) + matchDown);
+      const upAlpha = live * (1 - matchLocal);
+
+      for (const {down,up,guide,level} of limbs) {
+        const d = span(t,downStart+(level-1)*downHop,downTime);
+        const u = span(t,upStart+(levels-level)*upHop,upTime);
+        down(d,downAlpha);
+        up(u,upAlpha);
+        opacity(guide, 1 - Math.max(downAlpha*d,upAlpha*u));
+      }
+
+      // Hollow rings copy without changing size. Each local result starts
+      // as one dot. Its area increases by the number of bodies contributing
+      // to the subtree, independent of iteration order in the GPU kernels.
+      const ringRadius = r*.405, unit = r*.305;
+      for (const b of bodies) {
+        const arrive = downStart+(b.level-1)*downHop+downTime;
+        const receive = upStart+(levels-b.level-1)*upHop+upTime;
+        const convert = times[1] + 80 + b.offset;
+        const local = span(t,convert,435);
+        const arrival = pulse(t,arrive-108,290);
+        const active = fade(t,arrive-130,210)*live;
+        const close = fade(local,0,.91)*(1-matchDown);
+        const sum = b.total>1 ? fade(t,receive-104,230)*(1-matchLocal) : 0;
+        const hit = b.total>1 ? pulse(t,receive-97,340) : 0;
+        const growth = Math.sqrt(1+(b.total-1)*sum);
+        const wind = pulse(t,convert+30,385);
+        const scale = 1 + live*(.085*arrival + .072*hit + .05*wind);
+        attr(b.face,"transform","scale("+round(scale)+")");
+        attr(b.shell,"stroke-opacity",round(mix(.42,1,active)));
+        attr(b.shell,"stroke-width",round(weight*(.85+.15*active+.33*arrival)));
+        attr(b.ring,"r",round(mix(ringRadius,unit,close)));
+        opacity(b.ring,fade(t,arrive-72,100)*(1-fade(close,.66,.34))*live);
+        attr(b.dot,"r",round(unit*growth*(1+.12*hit+.14*wind)*close));
+        opacity(b.dot,live);
+        attr(b.trace,"stroke-dasharray",round(ease(local))+" 1");
+        opacity(b.trace, local>0 && local<1 ? live*(1-fade(local,.7,.3)) : 0);
+      }
+      const beat = pulse(t,downStart-170) + pulse(t,rootIn-100);
+      attr(base,"transform","translate("+anchor.x+" "+anchor.y+") scale("+round(1+live*.2*beat)+")");
+      opacity(base,backward ? .55+.45*fade(t,-200,380)*live : 1);
+    }
+    return {draw,bodies};
+  }
+
+  let trees = [], width = 0, height = 0;
+  let current = -1;
+
+  function draw(elapsed, playing) {
+    for (const tree of trees) tree.draw(elapsed);
+    const k = times.findIndex(time => time > elapsed) - 1;
+    const progress = span(elapsed,times[k],still[k]-times[k]);
+    if (k !== current) {
+      steps.forEach((button,i) => {
+        attr(button,"aria-pressed",i === k);
+        button.classList.toggle("match",k >= steps.length/2 && i === steps.length-1-k);
+        button.style.removeProperty("--progress");
+      });
+      current = k;
+    }
+    // Light the connector from the original operation to its pullback.
+    connectors.forEach((path,i) => {
+      const u = i === steps.length-1-k ? fade(elapsed,times[k],300) : 0;
+      opacity(path, u ? 1 : 0);
+      attr(path,"stroke-dashoffset",round(1-u));
+    });
+    steps[k].style.setProperty("--progress", playing ? round(progress) : 1);
+    return steps[k].getAttribute("aria-label");
+  }
+
+  function layout() {
+    const w = views[0].clientWidth, h = views[0].clientHeight;
+    if (!w || !h || (w === width && h === height)) return;
+    width = w; height = h;
+    const r = Math.max(11, Math.min(w * .061, h * .067, 21));
+    const weight = clamp(r*.118,1.55,2.45);
+    const pitch = Math.min((w-3*r)/2.6, h*.302);
+    const x = w/2+.18*pitch;
+    const rows = [r*.77,h*.268,h*.59,h-r*1.37];
+    const points = slots.map((slot,i)=>({x:x+slot*pitch,y:rows[depth[i]],reach:i ? r : r*.48}));
+    trees = views.map((svg,k)=>{
+      attr(svg,"viewBox","0 0 "+w+" "+h);
+      return build(svg,k===1,points,r,weight);
+    });
+    return true;
+  }
+
+  // Hover either view to identify the same body on the opposite side.
+  function pair(id) {
+    for (const tree of trees) tree.bodies.forEach(({g})=>g.classList.toggle("paired",g.dataset.body===id));
+  }
+  for (const svg of views) {
+    svg.addEventListener("pointerover",event=>pair(event.target.closest("[data-body]")?.dataset.body));
+    svg.addEventListener("pointerleave",()=>pair(null));
+  }
+
+  function buildSteps() {
+    for (let i=0; i<3; i++) {
+      const svg = make(matrix,"svg",{viewBox:"0 0 60 14",class:"tr-arrow","aria-hidden":"true"});
+      svg.style.gridArea = (i+1)+" / 2";
+      const d = "M9 7H51L45 2M51 7L45 12";
+      make(svg,"path",{d});
+      connectors.push(make(svg,"path",{d,class:"signal",pathLength:1,"stroke-dasharray":"1 1"}));
+    }
+    steps.forEach((button,i)=>{
+      button.style.gridArea = i<3 ? (i+1)+" / 1" : (6-i)+" / 3";
+      const label = document.createElement("span");
+      label.textContent = button.textContent;
+      button.replaceChildren(label);
+      button.addEventListener("click", () => player.replayStage(times[i], still[i]));
+    });
+  }
+  layout();
+  buildSteps();
+  const player = mountPlayback(root, {duration, resetAt, stillTime: still[3], draw});
+  new ResizeObserver(() => {
+    if (layout()) player.render();
+  }).observe(views[0]);
+  root.treeFigure = {...player, times, still};
+  return root.treeFigure;
+}
+mountTreeFigure(document.getElementById("trFig"));
+
+/* ---------- exploded step ----------
+   The assembled stack opens into the same two rows as the paper figure. Forward stages
+   spread left to right; backward partners descend from their stages in reverse order.
+   Every frame is a pure function of progress in [0, 1]. The rounded tiles retain their
+   thickness, and the solver's four illustrative iteration tiles remain touching.
+   root.explodedFigure exposes {setProgress, start, stop}; reduced motion shows progress = 1. */
+function mountExplodedFigure(root) {
+  const NS = "http://www.w3.org/2000/svg";
+  const make = (name, attrs, parent) => {
+    const node = document.createElementNS(NS, name);
+    for (const key in attrs) node.setAttribute(key, attrs[key]);
+    if (parent) parent.append(node);
+    return node;
+  };
+  const clamp = (v) => Math.min(1, Math.max(0, v));
+  const span = (p, a, b) => clamp((p - a) / (b - a));
+  const ease = (t) => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const at = (x, y) => `translate(${r2(x)} ${r2(y)})`;
+  const card = root.querySelector(".ex-card");
+  const scrollHint = root.querySelector(".ex-hint");
+
+  // Forward stages in execution order, each with the backward rule the paper pairs it with.
+  const STAGES = [
+    {fwd: "Kinematics", bwd: "Custom VJP", motif: tree},
+    {fwd: "Collisions", bwd: "Autodiff", motif: contact},
+    {fwd: "Constraints", bwd: "Autodiff", motif: rows},
+    {fwd: "Solver", bwd: "Implicit", motif: bowl, platters: 4},
+    {fwd: "Integration", bwd: "Autodiff", motif: arrow},
+  ];
+  // Paper layout: five columns, forward above backward. The left gutter holds row titles.
+  const L = {W: 132, T: 6, G: 44, GUTTER: 160, M: 20, FONT: 16, TITLE: 18, FY: 86, BY: 198};
+  let parts = null, measuredWidth = 0;
+
+  /* ---- motifs, drawn in plate paper space [-0.5, 0.5]^2 (x runs from the left corner toward
+     the top corner, y toward the bottom corner); one matrix maps it onto the top face ---- */
+  function dot(g, x, y, r, cls) { return make("circle", {class: cls, cx: x, cy: y, r}, g); }
+  function head(g, x, y, ux, uy, s) {
+    // Filled arrowhead with its tip at (x, y), pointing along unit (ux, uy).
+    const bx = x - ux * s, by = y - uy * s, nx = -uy * s * 0.55, ny = ux * s * 0.55;
+    make("path", {class: "ex-mf", d: `M${r2(x)} ${r2(y)}L${r2(bx + nx)} ${r2(by + ny)}L${r2(bx - nx)} ${r2(by - ny)}Z`}, g);
+  }
+  function tree(g, back) {
+    // A small kinematic tree: a fixed base and five bodies. The backward copy carries arrows
+    // toward each parent, the direction the reversed sweep accumulates.
+    const P = {r: [-0.33, 0.18], a: [-0.12, 0.08], b: [0.08, -0.13], c: [0.1, 0.26], d: [0.31, -0.26], e: [0.31, 0.0]};
+    const E = [["r", "a"], ["a", "b"], ["a", "c"], ["b", "d"], ["b", "e"]];
+    const R = 0.045;
+    for (const [i, j] of E) {
+      const [x1, y1] = P[i], [x2, y2] = P[j];
+      const len = Math.hypot(x2 - x1, y2 - y1), ux = (x2 - x1) / len, uy = (y2 - y1) / len;
+      const s = i === "r" ? 0.05 : R;
+      make("path", {class: "ex-m", d: `M${r2(x1 + ux * s)} ${r2(y1 + uy * s)}L${r2(x2 - ux * R)} ${r2(y2 - uy * R)}`}, g);
+      if (back) head(g, (x1 + x2) / 2 - ux * 0.03, (y1 + y2) / 2 - uy * 0.03, -ux, -uy, 0.06);
+    }
+    for (const key in P) {
+      const [x, y] = P[key];
+      if (key === "r") make("rect", {class: "ex-mf", x: x - 0.045, y: y - 0.045, width: 0.09, height: 0.09}, g);
+      else dot(g, x, y, R, "ex-m");
+    }
+  }
+  function contact(g, back) {
+    // The sphere touches the box at the same point in both passes.
+    const bodies = back ? make("g", {"stroke-opacity": 0.6}, g) : g;
+    make("rect", {class: "ex-m", x: -0.36, y: 0.08, width: 0.68, height: 0.2}, bodies);
+    dot(bodies, -0.06, -0.11, 0.19, "ex-m");
+    if (back) {
+      // Show the normal and tangent of the contact frame.
+      make("path", {class: "ex-m", style: "stroke-width:1.1", d: "M-.06 -.11V.08H.18"}, g);
+      head(g, -0.06, -0.16, 0, -1, 0.09);
+      head(g, 0.23, 0.08, 1, 0, 0.09);
+    } else {
+      make("path", {class: "ex-m", d: "M-.06 .08V-.04"}, g);
+      head(g, -0.06, -0.07, 0, -1, 0.06);
+    }
+    dot(g, -0.06, 0.08, back ? 0.04 : 0.026, "ex-mf");
+  }
+  function rows(g, back) {
+    // A sparse constraint Jacobian: rows touch only the dofs of the bodies they couple. The
+    // backward copy fills a single row, the local block one autodiff kernel handles.
+    const NZ = ["11000000", "11100000", "00011000", "10011100", "00000011"];
+    const x0 = -0.38, y0 = -0.27, cw = 0.095, rh = 0.108;
+    for (let i = 1; i < 8; i++) make("path", {class: "ex-ml", d: `M${r2(x0 + i * cw)} ${y0}v${r2(5 * rh)}`}, g);
+    for (let j = 1; j < 5; j++) make("path", {class: "ex-ml", d: `M${x0} ${r2(y0 + j * rh)}h${r2(8 * cw)}`}, g);
+    NZ.forEach((row, j) => [...row].forEach((bit, i) => {
+      if (bit !== "1") return;
+      const lit = !back || j === 3;
+      make("rect", {class: lit ? "ex-mf" : "ex-ml", x: r2(x0 + i * cw + 0.014), y: r2(y0 + j * rh + 0.014), width: r2(cw - 0.028), height: r2(rh - 0.028)}, g);
+    }));
+    make("rect", {class: "ex-m", x: x0, y: y0, width: r2(8 * cw), height: r2(5 * rh)}, g);
+  }
+  function bowl(g, back) {
+    // Level sets of the convex solve. Forward: iterates zigzag in; backward: only the minimizer.
+    const cx = 0.03, cy = 0.02;
+    for (const [rx, ry] of [[0.37, 0.18], [0.26, 0.125], [0.15, 0.07]]) {
+      make("ellipse", {class: "ex-m", cx, cy, rx, ry, transform: `rotate(-32 ${cx} ${cy})`}, g);
+    }
+    if (back) { dot(g, cx, cy, 0.034, "ex-mf"); return; }
+    const X = [[-0.3, -0.14], [0.22, 0.17], [-0.12, -0.07], [0.1, 0.07], [cx, cy]];
+    make("path", {class: "ex-ml", d: "M" + X.map(([x, y]) => `${x} ${y}`).join("L")}, g);
+    X.forEach(([x, y], i) => dot(g, x, y, i === X.length - 1 ? 0.03 : 0.022, i === X.length - 1 ? "ex-mf" : "ex-mg"));
+  }
+  function arrow(g, back) {
+    // One step along a trajectory; the backward copy runs it in reverse.
+    const [a, c, b] = [[-0.31, 0.2], [-0.06, -0.36], [0.27, 0.02]];
+    make("path", {class: "ex-m", d: `M${a[0]} ${a[1]}Q${c[0]} ${c[1]} ${b[0]} ${b[1]}`}, g);
+    const [from, tip] = back ? [b, a] : [a, b];
+    const len = Math.hypot(tip[0] - c[0], tip[1] - c[1]);
+    head(g, tip[0], tip[1], (tip[0] - c[0]) / len, (tip[1] - c[1]) / len, 0.09);
+    dot(g, from[0], from[1], 0.032, "ex-m");
+  }
+
+  /* Projected circular fillets, shared with assets/approach/hero.tex.
+     45-degree cubic arcs keep tangents continuous through every rounded corner.
+     The outer contour is one closed path; its lower edge is an exact translation
+     of the top edge. Normalization preserves width W, height W/2, and label anchors. */
+  function tileGeometry(W, t) {
+    const w = W / 2, h = W / 4, radius = 0.18;
+    const k = 1 / (1 - (2 - Math.SQRT2) * radius);
+    const a = radius * k, b = (1 - radius) * k, c = (1 - 2 * radius) * k, r = Math.SQRT2 * a;
+    const p = (x, y, dy = 0) => `${+(x * w).toFixed(5)} ${+(y * h + dy).toFixed(5)}`;
+    const arc = (cx, cy, from, to, dy = 0) => {
+      const u = from * Math.PI / 180, v = to * Math.PI / 180, s = 4 / 3 * Math.tan((v - u) / 4);
+      const x0 = cx + r * Math.cos(u), y0 = cy + r * Math.sin(u);
+      const x1 = cx + r * Math.cos(v), y1 = cy + r * Math.sin(v);
+      return `C${p(x0 - s * r * Math.sin(u), y0 + s * r * Math.cos(u), dy)} ` +
+        `${p(x1 + s * r * Math.sin(v), y1 - s * r * Math.cos(v), dy)} ${p(x1, y1, dy)}`;
+    };
+    const back = `M${p(-1, 0)}` + arc(-c, 0, 180, 225) +
+      `L${p(-a, -b)}` + arc(0, -c, 225, 270) + arc(0, -c, 270, 315) +
+      `L${p(b, -a)}` + arc(c, 0, 315, 360);
+    const front = (dy = 0) => arc(c, 0, 0, 45, dy) +
+      `L${p(a, b, dy)}` + arc(0, c, 45, 90, dy) + arc(0, c, 90, 135, dy) +
+      `L${p(-b, a, dy)}` + arc(-c, 0, 135, 180, dy);
+    return {
+      top: `${back}${front()}Z`,
+      shell: `${back}L${p(1, 0, t)}${front(t)}Z`,
+      edge: `M${p(1, 0)}${front()}`,
+    };
+  }
+
+  /* ---- one tile: top-face centre at the origin, projected width W, thickness t ---- */
+  function plate(parent, W, t, motif, back, cls) {
+    const w = W / 2, h = W / 4;
+    const g = make("g", cls ? {class: cls} : {}, parent);
+    const shape = tileGeometry(W, t);
+    make("path", {class: "ex-side", d: shape.shell}, g);
+    if (back) {
+      make("path", {class: "ex-tint", d: shape.shell}, g);
+      make("path", {class: "ex-shade", d: shape.shell}, g);
+    }
+    make("path", {class: "ex-top", d: shape.top}, g);
+    if (back) make("path", {class: "ex-tint", d: shape.top}, g);
+    if (motif) motif(make("g", {class: "ex-mot", transform: `matrix(${w} ${-h} ${w} ${h} 0 0)`}, g), back);
+    make("path", {class: "ex-edge", d: shape.edge}, g);
+    make("path", {class: "ex-sil", d: shape.shell}, g);
+    return g;
+  }
+
+  function label(layer, x, y, text, back = false) {
+    const node = make("text", {class: `ex-lbl${back ? " ex-nb" : ""}`, x: r2(x), y: r2(y), "text-anchor": "middle"}, layer);
+    node.textContent = text;
+    return node;
+  }
+
+  function flowArrow(layer, x1, x2, y, back) {
+    const direction = Math.sign(x2 - x1), cls = back ? " b" : "";
+    make("path", {class: `ex-flow${cls}`, d: `M${r2(x1)} ${r2(y)}H${r2(x2)}`}, layer);
+    make("path", {class: `ex-arrow${cls}`, d: `M${r2(x2)} ${r2(y)}L${r2(x2 - direction * 6)} ${r2(y - 3.5)}L${r2(x2 - direction * 6)} ${r2(y + 3.5)}Z`}, layer);
+  }
+
+  function build() {
+    const {W, T, G, GUTTER, M, FONT, TITLE, FY, BY} = L;
+    const w = W / 2, h = W / 4, N = STAGES[3].platters;
+    const xE = STAGES.map((_, k) => GUTTER + w + k * (W + G));
+    const yF = STAGES.map(s => FY - (s.platters ? (N - 1) * T / 2 : 0));
+    const width = xE.at(-1) + w + M;
+    const labelTop = 22, labelBottom = BY + h + T + 28;
+    const height = labelBottom + M;
+
+    // On a narrow viewport, the assembled stack starts in the visible part of the scroller.
+    const style = getComputedStyle(card);
+    const innerWidth = card.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+    const minWidth = parseFloat(style.getPropertyValue("--ex-min-width"));
+    const displayWidth = Math.max(innerWidth, minWidth);
+    const cx = Math.min(width / 2, innerWidth * width / displayWidth / 2);
+    measuredWidth = innerWidth;
+    const scrollable = innerWidth < minWidth;
+    card.tabIndex = scrollable ? 0 : -1;
+    card.setAttribute("role", "region");
+    card.setAttribute("aria-label", scrollable ? "Simulation step diagram. Scroll horizontally to see all five stages." : "Simulation step diagram");
+    if (scrollHint) scrollHint.hidden = !scrollable;
+
+    const thickA = STAGES.map(s => (s.platters || 1) * T);
+    const slabT = thickA.reduce((a, b) => a + b, 0);
+    const yA = [];
+    let y = (FY + BY) / 2 - slabT / 2;
+    thickA.forEach(t => { yA.push(y); y += t; });
+
+    const svg = make("svg", {class: "ex-svg", "data-layout": "horizontal", viewBox: `0 0 ${r2(width)} ${r2(height)}`, role: "img",
+      "aria-label": "One simulation step, matching Figure 2. The top row runs forward from left to right: kinematics, collisions, constraints, the solver as a stack of iteration tiles, and integration. The lower row runs backward from right to left: autodiff, one implicit linear solve, autodiff, autodiff, and a custom VJP. Each backward tile sits beneath its forward stage."});
+    const trails = make("g", {}, svg);
+    const stack = make("g", {}, svg);
+    const notes = make("g", {"font-size": FONT}, svg);
+    const titles = make("g", {"font-size": TITLE}, svg);
+
+    const flowF = make("g", {"data-flow": "forward"}, trails);
+    const flowB = make("g", {"data-flow": "backward"}, trails);
+    for (let k = 0; k < STAGES.length - 1; k++) {
+      flowArrow(flowF, xE[k] + w + 10, xE[k + 1] - w - 10, FY + T / 2, false);
+      flowArrow(flowB, xE[k + 1] - w - 10, xE[k] + w + 10, BY + T / 2, true);
+    }
+    const pair = STAGES.map(() => make("path", {class: "ex-trail", d: ""}, trails));
+
+    // Lower layers draw first, keeping the assembled stack and moving partners occluded.
+    const fwd = [], bwd = [], platters = [];
+    for (let k = STAGES.length - 1; k >= 0; k--) {
+      const stage = STAGES[k];
+      bwd[k] = plate(stack, W, T, stage.motif, true, "ex-b");
+      bwd[k].setAttribute("data-stage", stage.fwd);
+      bwd[k].setAttribute("data-pass", "backward");
+      fwd[k] = make("g", {class: "ex-f", "data-stage": stage.fwd, "data-pass": "forward"}, stack);
+      if (stage.platters) {
+        for (let i = N - 1; i >= 0; i--) {
+          platters[i] = plate(fwd[k], W, T, i === 0 ? stage.motif : null, false, i === 0 ? "ex-pl ex-pl-top" : "ex-pl");
+          platters[i].setAttribute("transform", at(0, i * T));
+        }
+      } else plate(fwd[k], W, T, stage.motif, false);
+    }
+    const shell = make("path", {class: "ex-sil ex-shell", d: tileGeometry(W, slabT).shell, transform: at(cx, yA[0])}, stack);
+    const step = label(notes, cx, yA[0] + slabT + h + 24, "Step");
+    const fNotes = STAGES.map((stage, k) => label(notes, xE[k], labelTop, stage.fwd));
+    const bNotes = STAGES.map((stage, k) => label(notes, xE[k], labelBottom, stage.bwd, true));
+
+    const fTitle = make("g", {}, titles);
+    make("text", {class: "ex-ttl", x: 12, y: FY + 3}, fTitle).textContent = "Forward step";
+    make("text", {class: "ex-sub", x: 12, y: FY + 24}, fTitle).textContent = "Unchanged";
+    const bTitle = make("text", {class: "ex-ttl b", x: 12, y: BY + 3}, titles);
+    bTitle.textContent = "Backward step";
+
+    card.replaceChildren(svg);
+    parts = {svg, shell, cx, xE, yA, yF, fwd, bwd, pair, flowF, flowB, fTitle, bTitle, step, fNotes, bNotes};
+  }
+
+  function render(p) {
+    const P = parts;
+    P.svg.style.setProperty("--ex-sil", (0.55 + 0.6 * span(p, 0.05, 0.16)).toFixed(3));
+    P.shell.style.opacity = 1 - span(p, 0.05, 0.1);
+    P.step.style.opacity = 1 - span(p, 0.02, 0.06);
+
+    // Spread the forward stages across the upper row, preserving the touching solver stack.
+    const e = ease(span(p, 0.06, 0.36));
+    P.fwd.forEach((g, k) => g.setAttribute("transform", at(P.cx + (P.xE[k] - P.cx) * e, P.yA[k] + (P.yF[k] - P.yA[k]) * e)));
+    P.flowF.style.opacity = P.fTitle.style.opacity = span(p, 0.3, 0.4);
+    P.fNotes.forEach((node, k) => { node.style.opacity = span(p, 0.4 + 0.02 * k, 0.47 + 0.02 * k); });
+
+    // Backward partners descend in execution order: integration first, kinematics last.
+    STAGES.forEach((stage, k) => {
+      const order = STAGES.length - 1 - k;
+      const slide = ease(span(p, 0.58 + 0.035 * order, 0.74 + 0.035 * order));
+      const y = L.FY + (L.BY - L.FY) * slide;
+      P.bwd[k].style.visibility = slide > 0 ? "visible" : "hidden";
+      P.bwd[k].setAttribute("transform", at(P.xE[k], y));
+      P.pair[k].setAttribute("d", slide > 0 ? `M${r2(P.xE[k])} ${L.FY}V${r2(y)}` : "");
+      P.bNotes[k].style.opacity = span(p, 0.77 + 0.035 * order, 0.84 + 0.035 * order);
+    });
+    P.flowB.style.opacity = P.bTitle.style.opacity = span(p, 0.86, 0.96);
+  }
+
+  // Clock: hold assembled, explode and reveal, hold, rewind. Advances only while playing and on screen.
+  const LOOP = [[900, 0, 0], [6400, 0, 1], [3200, 1, 1], [1500, 1, 0], [300, 0, 0]];
+  const CYCLE = LOOP.reduce((a, [d]) => a + d, 0);
+  function progressAt(t) {
+    for (const [d, a, b] of LOOP) { if (t <= d) return a + (b - a) * (t / d); t -= d; }
+    return 0;
+  }
+  const revealStart = LOOP[0][0], revealLength = LOOP[1][0];
+  const resetAt = revealStart + revealLength + LOOP[2][0];
+  build();
+  const player = mountPlayback(root, {
+    duration: CYCLE,
+    resetAt,
+    stillTime: revealStart + revealLength,
+    draw(t) {
+      // A horizontal scroll on a phone can leave the initial stack offscreen.
+      if (t === 0) card.scrollLeft = 0;
+      const p = progressAt(t);
+      render(p);
+      if (t >= resetAt) return "Reassembling the step";
+      return p < .06 ? "Simulation step" : p < .58 ? "Forward stages" : p < .98 ? "Backward stages" : "All stages";
+    },
+  });
+  function rebuild() {
+    build();
+    player.render();
+  }
+  new ResizeObserver(([entry]) => {
+    if (Math.abs(entry.contentRect.width - measuredWidth) > 0.5) rebuild();
+  }).observe(card);
+  document.fonts.ready.then(rebuild);
+  root.explodedFigure = {
+    ...player,
+    setProgress(p) { player.seek(revealStart + clamp(Number(p) || 0) * revealLength); },
+  };
+  return root.explodedFigure;
+}
+mountExplodedFigure(document.getElementById("exFig"));
+
+/* ---------- results ---------- */
+(function results() {
+  const dialog = document.getElementById("player");
+  const video = document.getElementById("playerVideo");
+  const empty = document.getElementById("playerEmpty");
+  const videoPath = (task) => `${DEMO_ROOT}/${task.id}/${task.id}.mp4`;
+
+  function sprite([col, row]) {
+    const {width, height, tileWidth, tileHeight, gutter, inset} = SPRITE;
+    const w = tileWidth - 2 * inset, h = tileHeight - 2 * inset;
+    const x = gutter + col * (tileWidth + gutter) + inset, y = gutter + row * (tileHeight + gutter) + inset;
+    return `background-image:url(${SPRITE.src});background-size:${(100 * width / w).toFixed(3)}% ${(100 * height / h).toFixed(3)}%;` +
+      `background-position:${(100 * x / (width - w)).toFixed(3)}% ${(100 * y / (height - h)).toFixed(3)}%`;
+  }
+
+  document.getElementById("groups").innerHTML = GROUPS.map((group) => `
+    <div class="grp rv"><h3>${group.title}</h3><div class="tiles">${group.tasks.map((task) => `
+      <button class="tile" type="button" aria-haspopup="dialog" data-id="${task.id}" aria-label="${task.title}: play video">
+        <span class="thumb" style="${sprite(task.tile)}"><video muted loop playsinline preload="none" aria-hidden="true"></video></span>
+        <span class="tile-row">${task.title}</span>
+      </button>`).join("")}</div></div>`).join("");
+  const reveal = new IntersectionObserver((entries) => {
+    for (const entry of entries) if (entry.isIntersecting) { entry.target.classList.add("in"); reveal.unobserve(entry.target); }
+  }, {rootMargin: "0px 0px -12% 0px"});
+  for (const node of document.querySelectorAll("#groups .rv")) reveal.observe(node);
+
+  const tasks = new Map(GROUPS.flatMap((group) => group.tasks).map((task) => [task.id, task]));
+  for (const tile of document.querySelectorAll(".tile")) {
+    const task = tasks.get(tile.dataset.id);
+    const preview = tile.querySelector("video");
+    preview.addEventListener("playing", () => preview.classList.add("playing"));
+    preview.addEventListener("error", () => preview.remove(), {once: true});
+    tile.addEventListener("pointerenter", (event) => {
+      if (event.pointerType !== "mouse" || motionPreference.matches || !preview.isConnected) return;
+      if (!preview.src) preview.src = videoPath(task);
+      preview.play().catch(() => {});
+    });
+    tile.addEventListener("pointerleave", () => { if (preview.isConnected) { preview.pause(); preview.classList.remove("playing"); } });
+    tile.addEventListener("click", () => {
+      const path = videoPath(task);
+      document.getElementById("playerTitle").textContent = task.title;
+      document.getElementById("playerFoot").textContent = task.text;
+      video.hidden = false;
+      empty.hidden = true;
+      preview.pause();
+      preview.classList.remove("playing");
+      video.src = path;
+      dialog.showModal();
+      video.play().catch(() => {});
+    });
+  }
+  video.addEventListener("error", () => {
+    if (!dialog.open || !video.hasAttribute("src")) return;
+    video.hidden = true;
+    empty.hidden = false;
+  });
+  document.getElementById("playerClose").addEventListener("click", () => dialog.close());
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.addEventListener("close", () => {
+    if (dialog.open) return;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+  });
+})();
+
+/* ---------- performance chart ---------- */
+(function perfChart() {
+  const plot = document.getElementById("plot");
+  const METRICS = {
+    backward: {title: "Backward step", axis: "Backward step (ms)", unit: "ms", scale: 1},
+    memory: {title: "Peak GPU memory", axis: "Peak GPU memory (GiB)", unit: "GiB", scale: 1 / 1024},
+  };
+  let metric = "backward", hoverIndex = null, drawn = false;
+  const values = (series) => series[metric].map((v) => v == null ? null : v * METRICS[metric].scale);
+  const format = (v, unit) => v == null ? "skipped" : `${v >= 10 ? v.toFixed(1) : v.toFixed(2)} ${unit}`;
+  const envLabel = (n) => n >= 1024 ? `${n / 1024}K` : String(n);
+  function niceStep(value) {
+    const raw = value / 4, power = 10 ** Math.floor(Math.log10(raw));
+    return [1, 2, 2.5, 5, 10].map((s) => s * power).find((s) => s >= raw);
+  }
+
+  function render(animate = false) {
+    const m = METRICS[metric];
+    document.getElementById("chartTitle").textContent = m.axis;
+    const width = Math.max(300, plot.clientWidth);
+    const height = Math.round(Math.min(380, Math.max(240, width * 0.5)));
+    const pad = {left: 44, right: width < 500 ? 16 : 28, top: 16, bottom: 44};
+    const all = PERF.series.flatMap(values).filter((v) => v != null);
+    const step = niceStep(Math.max(...all));
+    const yMax = step * Math.ceil(Math.max(...all) / step);
+    const xLo = Math.log2(PERF.envs[0]), xHi = Math.log2(PERF.envs.at(-1));
+    const X = (n) => pad.left + (Math.log2(n) - xLo) / (xHi - xLo) * (width - pad.left - pad.right);
+    const Y = (v) => height - pad.bottom - v / yMax * (height - pad.top - pad.bottom);
+
+    const svg = svgEl("svg", {viewBox: `0 0 ${width} ${height}`, width, height, role: "group", "aria-label": `${m.axis} by number of parallel environments, MJWarp and MuJoCo XLA`});
+    for (let tick = 0; tick <= yMax + 1e-9; tick += step) {
+      svgEl("line", {class: "gridline", x1: pad.left, x2: width - pad.right, y1: Y(tick), y2: Y(tick)}, svg);
+      svgEl("text", {class: "tick", x: pad.left - 8, y: Y(tick) + 4, "text-anchor": "end"}, svg).textContent = +tick.toFixed(2);
+    }
+    svgEl("line", {class: "axis", x1: pad.left, x2: width - pad.right, y1: height - pad.bottom, y2: height - pad.bottom}, svg);
+    for (const n of PERF.envs) {
+      if (width < 520 && [16, 256, 2048, 8192].includes(n)) continue;
+      svgEl("text", {class: "tick", x: X(n), y: height - pad.bottom + 18, "text-anchor": "middle"}, svg).textContent = envLabel(n);
+    }
+    svgEl("text", {class: "axis-title", x: (pad.left + width - pad.right) / 2, y: height - 6, "text-anchor": "middle"}, svg).textContent = "Parallel environments";
+
+    const crosshair = svgEl("line", {class: "crosshair", y1: pad.top, y2: height - pad.bottom, visibility: "hidden"}, svg);
+    const lines = [];
+    for (const series of PERF.series) {
+      const v = values(series);
+      const points = PERF.envs.map((n, i) => v[i] == null ? null : [X(n), Y(v[i])]).filter(Boolean);
+      const color = cssVar(series.color);
+      lines.push(svgEl("path", {class: "series", d: "M" + points.map((p) => p.map((c) => c.toFixed(1)).join(" ")).join("L"), stroke: color}, svg));
+      for (const p of points) svgEl("circle", {class: "dot", cx: p[0], cy: p[1], r: 4, fill: color}, svg);
+      const [ex, ey] = points.at(-1);
+      const label = svgEl("text", {class: "end", x: ex - 8, y: ey - 12, "text-anchor": "end"}, svg);
+      label.textContent = `${series.name} ${format(v.filter(value => value != null).at(-1), m.unit)}`;
+      if (v.includes(null)) {
+        svgEl("text", {class: "note", x: ex + 10, y: ey + 4}, svg).textContent = width < 520 ? "no larger runs" : "larger batches skipped";
+      }
+    }
+
+    const tip = document.createElement("div");
+    tip.className = "tip";
+    tip.hidden = true;
+    const lastIndex = PERF.envs.length - 1;
+    const hit = svgEl("rect", {
+      class: "hit", x: pad.left, y: pad.top, width: width - pad.left - pad.right, height: height - pad.top - pad.bottom,
+      tabindex: 0, role: "slider", "aria-label": `${m.title} by environment count`,
+      "aria-valuemin": 0, "aria-valuemax": lastIndex,
+    }, svg);
+    function describe(index) {
+      const readings = PERF.series.map(s => `${s.name} ${format(values(s)[index], m.unit)}`);
+      hit.setAttribute("aria-valuenow", index);
+      hit.setAttribute("aria-valuetext", [`${PERF.envs[index].toLocaleString()} environments`, ...readings].join(", "));
+    }
+    describe(0);
+    function show(index) {
+      hoverIndex = index;
+      if (index == null) { crosshair.setAttribute("visibility", "hidden"); tip.hidden = true; return; }
+      describe(index);
+      const x = X(PERF.envs[index]);
+      crosshair.setAttribute("x1", x);
+      crosshair.setAttribute("x2", x);
+      crosshair.setAttribute("visibility", "visible");
+      tip.innerHTML = `<div class="t">${PERF.envs[index].toLocaleString()} environments</div>` + PERF.series.map((s) =>
+        `<div class="r"><i style="background:var(${s.color})"></i><span>${s.name}</span><b>${format(values(s)[index], m.unit)}</b></div>`).join("");
+      tip.hidden = false;
+      const w = tip.offsetWidth, left = x * svg.clientWidth / width;
+      tip.style.left = Math.max(0, left + 14 + w > plot.clientWidth ? left - 14 - w : left + 14) + "px";
+      tip.style.top = pad.top + "px";
+    }
+    function point(event) {
+      const box = svg.getBoundingClientRect();
+      const x = (event.clientX - box.left) * width / box.width;
+      let best = 0;
+      PERF.envs.forEach((n, i) => { if (Math.abs(X(n) - x) < Math.abs(X(PERF.envs[best]) - x)) best = i; });
+      if (hoverIndex !== best) show(best);
+    }
+    hit.addEventListener("pointermove", point);
+    hit.addEventListener("pointerdown", point);
+    hit.addEventListener("pointerleave", event => {
+      if (event.pointerType === "mouse" && !hit.matches(":focus-visible")) show(null);
+    });
+    hit.addEventListener("focus", () => show(hoverIndex ?? Number(hit.getAttribute("aria-valuenow"))));
+    hit.addEventListener("blur", () => show(null));
+    hit.addEventListener("keydown", event => {
+      const index = Number(hit.getAttribute("aria-valuenow"));
+      const keys = {ArrowLeft: index - 1, ArrowDown: index - 1, ArrowRight: index + 1, ArrowUp: index + 1, Home: 0, End: lastIndex};
+      if (event.key === "Escape") { show(null); return; }
+      if (!Object.hasOwn(keys, event.key)) return;
+      event.preventDefault();
+      show(clamp(keys[event.key], 0, lastIndex));
+    });
+
+    plot.replaceChildren(svg, tip);
+    if (animate) {
+      plot.classList.remove("drawn");
+      for (const line of lines) { const length = line.getTotalLength(); line.style.strokeDasharray = length; line.style.strokeDashoffset = length; }
+      requestAnimationFrame(() => requestAnimationFrame(() => { plot.classList.add("drawn"); for (const line of lines) line.style.strokeDashoffset = 0; }));
+    }
+    if (hoverIndex != null) show(hoverIndex);
+
+    const head = `<tr><th scope="col">Environments</th>${PERF.series.map((s) => `<th scope="col">${s.name}</th>`).join("")}</tr>`;
+    const rows = PERF.envs.map((n, i) => `<tr><td>${n.toLocaleString()}</td>${PERF.series.map((s) => `<td>${format(values(s)[i], m.unit)}</td>`).join("")}</tr>`).join("");
+    document.getElementById("table").innerHTML = `<table aria-labelledby="chartTitle"><thead>${head}</thead><tbody>${rows}</tbody></table>`;
+  }
+
+  for (const button of document.querySelectorAll("[data-metric]")) {
+    button.addEventListener("click", () => {
+      metric = button.dataset.metric;
+      for (const other of document.querySelectorAll("[data-metric]")) other.setAttribute("aria-pressed", String(other === button));
+      render(!motionPreference.matches);
+    });
+  }
+  render();
+  new IntersectionObserver((entries, observer) => {
+    if (!entries.some((entry) => entry.isIntersecting)) return;
+    drawn = true;
+    observer.disconnect();
+    if (!motionPreference.matches) render(true);
+  }, {threshold: 0.4}).observe(plot);
+  new ResizeObserver(() => { if (drawn || motionPreference.matches) render(); }).observe(plot);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render());
+})();
+
+/* ---------- math ----------
+   KaTeX loads deferred, so typeset once the document has parsed. The paper's \adj and \argmin
+   macros come along, so equations can be pasted from the LaTeX source unchanged. */
+document.addEventListener("DOMContentLoaded", () => {
+  if (!window.katex || !document.getElementById("katex-css").sheet) return;
+  const macros = {"\\adj": "\\bar{#1}", "\\argmin": "\\operatorname*{arg\\,min}"};
+  for (const node of document.querySelectorAll(".tex")) {
+    katex.render(node.textContent, node, {displayMode: node.classList.contains("d"), throwOnError: false, macros});
+  }
+  document.documentElement.classList.add("math-ready");
+});
+
+/* ---------- faq and citation ---------- */
+const questions = [...document.querySelectorAll(".faq details")];
+const expandAll = document.getElementById("expandAll");
+function syncQuestions() {
+  expandAll.textContent = questions.every(item => item.open) ? "Collapse all" : "Expand all";
+}
+for (const item of questions) item.addEventListener("toggle", syncQuestions);
+expandAll.addEventListener("click", () => {
+  const open = !questions.every(item => item.open);
+  for (const item of questions) item.open = open;
+  syncQuestions();
+});
+
+let copyTimer;
+document.getElementById("copyBib").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  const bib = document.getElementById("bibtex");
+  clearTimeout(copyTimer);
+  try {
+    await navigator.clipboard.writeText(bib.textContent);
+    button.textContent = "Copied";
+  } catch {
+    window.getSelection()?.selectAllChildren(bib);
+    button.textContent = "Text selected";
+  }
+  copyTimer = setTimeout(() => { button.textContent = "Copy BibTeX"; }, 1600);
+});
+</script>
+</body>
+</html>
