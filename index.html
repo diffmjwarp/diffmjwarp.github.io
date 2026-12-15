@@ -483,7 +483,7 @@ p, li, dd { text-wrap: pretty; }
 .mx-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px 40px; padding: 20px; border-radius: var(--r-lg); background: var(--band); counter-increment: mx; }
 .mx-row.key { box-shadow: inset 4px 0 0 var(--brand); }
 .mx-txt h3 { font: 700 20px/1.25 var(--sans); }
-.mx-txt h3::before { content: counter(mx, decimal-leading-zero); display: block; margin-bottom: 10px; color: var(--accent); font: 700 13px/1 var(--mono); letter-spacing: .08em; }
+.mx .mx-txt h3::before { content: counter(mx, decimal-leading-zero); display: block; margin-bottom: 10px; color: var(--accent); font: 700 13px/1 var(--mono); letter-spacing: .08em; }
 .mx-txt p { margin-top: 8px; color: var(--ink2); font-size: 15px; }
 .mx-txt .katex { white-space: nowrap; }
 /* KaTeX stacks each accent over a letter that already has a selection background. */
@@ -500,6 +500,44 @@ html:not(.math-ready) .tex { overflow-wrap: anywhere; }
 }
 @media (min-width: 735px) { .mx-row { padding: 32px 36px; } .mx-eq { font-size: 16px; } }
 @media (min-width: 1069px) { .mx-row { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; } }
+
+/* ---------- differentiable contact: Figure 7 ---------- */
+.mx-contact { display: grid; align-items: center; gap: 24px 36px; margin-top: 40px; }
+.contact-plots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 12px; container-type: inline-size; }
+.contact-plot {
+  display: grid; grid-row: span 3; grid-template-rows: subgrid;
+  padding: 14px; border-radius: var(--r-lg); background: var(--band);
+}
+.contact-plot h4 { display: flex; flex-direction: column; gap: 3px 8px; padding-bottom: 10px; border-bottom: 1px solid var(--hair); font: 700 16px/1.25 var(--sans); }
+.contact-plot h4 span { color: var(--ink2); font: 400 13px/1.3 var(--sans); }
+.contact-plot .tex { align-self: center; text-align: center; }
+.contact-plot svg { width: 100%; height: auto; margin: 12px auto; overflow: visible; fill: var(--ink); font: 16px var(--serif); }
+.contact-zone { font: 500 var(--zone-size, 14px) var(--sans); }
+.contact-plot .area { fill: var(--mark-tint); }
+.contact-plot .curve { fill: none; stroke: var(--mark); stroke-width: 2.6; stroke-linecap: round; }
+.contact-plot circle { fill: var(--ink); stroke: var(--band); stroke-width: 1.5; }
+.contact-plot .open { fill: var(--band); stroke: var(--ink); stroke-width: 2; }
+.contact-plot .open.active { stroke: var(--mark); }
+/* Switch all three headings together once the longest one fits on one line. */
+@container (min-width: 756px) {
+  .contact-plot h4 { flex-direction: row; align-items: baseline; justify-content: space-between; }
+  .contact-plot svg { --zone-size: 12px; font-size: 14px; }
+}
+@container (max-width: 648px) {
+  .contact-plot svg { --zone-size: 16px; font-size: 18px; }
+}
+@media (min-width: 735px) { .mx-contact .mx-txt { padding-inline: 36px; } }
+@media (min-width: 1069px) {
+  .mx-contact { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+  .mx-contact .mx-txt { padding-right: 0; }
+}
+@media (max-width: 599px) {
+  .contact-plots { grid-template-columns: 1fr; grid-auto-rows: 1fr; row-gap: 12px; }
+  .contact-plot { grid-row: auto; grid-template: auto auto / minmax(120px, 44%) 1fr; align-items: center; column-gap: 12px; }
+  .contact-plot h4 { align-self: end; }
+  .contact-plot .tex { align-self: start; margin-top: 10px; text-align: left; font-size: clamp(12px, 3.7vw, 16px); }
+  .contact-plot svg { grid-row: 1 / 3; grid-column: 2; max-width: 210px; margin-block: 0; --zone-size: 17px; font-size: 18px; }
+}
 
 /* ---------- results ---------- */
 .grp { margin-top: 56px; }
@@ -875,6 +913,60 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
           \end{aligned}</div>
         </li>
       </ol>
+
+      <!-- Figure 7: the plots share a residual axis, with independent vertical scales. -->
+      <section class="mx-contact rv" id="contact" aria-labelledby="contact-title">
+        <div class="mx-txt">
+          <h3 id="contact-title">Differentiable contact</h3>
+          <p>We differentiate MuJoCo’s penalty-based soft contact model without adding any additional smoothing. The force is the negative gradient of the penalty. For a scalar contact with constraint mass <span class="tex">D_i</span>, both are continuous at <span class="tex">y_i=0</span>, and the force is differentiable within each zone.</p>
+          <p>The backward pass differentiates the branch selected by the solver. We replay narrowphase collision detection with the geometric features from the forward pass held fixed. Autodiff propagates gradients from the contact distance, point, and frame to the geometry poses.</p>
+        </div>
+        <figure class="contact-plots" aria-label="Figure 7. Differentiability of the contact penalty">
+          <div class="contact-plot">
+            <h4>Force <span>C⁰, piecewise C¹</span></h4>
+            <svg viewBox="0 0 208 136" role="img" aria-label="Contact force decreases linearly to zero as the residual approaches zero from below and stays zero for positive residuals.">
+              <path class="area" d="M8 112V8L100 112Z"/>
+              <path class="curve" d="M8 8L100 112"/>
+              <g id="contact-axes">
+                <path d="M2 112H194" stroke="var(--ink3)"/>
+                <path d="M100 112V6" stroke="var(--ink3)" stroke-dasharray="3 3"/>
+                <path d="M100 112H190" stroke="var(--ink)" stroke-width="2.6" stroke-linecap="round"/>
+                <path d="M193 109L200 112L193 115Z" fill="var(--ink3)"/>
+                <text x="202" y="116" font-style="italic">y<tspan dy="3" font-size=".7em">i</tspan></text>
+                <g text-anchor="middle">
+                  <text class="contact-zone" x="54" y="133" fill="var(--accent)">Active</text>
+                  <text x="100" y="133">0</text>
+                  <text class="contact-zone" x="146" y="133" fill="var(--ink2)">Inactive</text>
+                </g>
+              </g>
+              <circle cx="100" cy="112" r="4.5"/>
+            </svg>
+            <div class="tex">f_i=-\nabla s_i(y_i)</div>
+          </div>
+          <div class="contact-plot">
+            <h4>Penalty <span>C¹, piecewise C²</span></h4>
+            <svg viewBox="0 0 208 136" role="img" aria-label="The active penalty is quadratic. It reaches zero with zero slope and stays zero in the inactive region.">
+              <path class="area" d="M8 112V8Q54 112 100 112Z"/>
+              <path class="curve" d="M8 8Q54 112 100 112"/>
+              <use href="#contact-axes"/>
+              <circle cx="100" cy="112" r="4.5"/>
+            </svg>
+            <div class="tex">s_i(y_i)</div>
+          </div>
+          <div class="contact-plot">
+            <h4>Curvature <span>Piecewise constant</span></h4>
+            <svg viewBox="0 0 208 136" role="img" aria-label="Penalty curvature equals the constraint mass D i for negative residuals and zero for positive residuals. At zero the second derivative is undefined.">
+              <path class="area" d="M8 112V22H100V112Z"/>
+              <path class="curve" d="M8 22H100"/>
+              <use href="#contact-axes"/>
+              <circle class="open active" cx="100" cy="22" r="4"/>
+              <circle class="open" cx="100" cy="112" r="4"/>
+              <text x="110" y="27" fill="var(--accent)" font-style="italic">D<tspan dy="3" font-size=".7em">i</tspan></text>
+            </svg>
+            <div class="tex">G_{ii}=\nabla^2 s_i(y_i)</div>
+          </div>
+        </figure>
+      </section>
     </div>
   </section>
 
@@ -964,7 +1056,7 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
       <div class="faq-top rv"><h2 class="hx">Q&amp;A</h2><button type="button" id="expandAll">Expand all</button></div>
       <div class="faq rv">
         <details><summary>How are gradients computed through contact?</summary><div class="a">
-          <p><b>We differentiate MuJoCo’s penalty-based contact model without adding any smoothing.</b> The constraint force <span class="tex">\bm f = -\nabla s(\bm y)</span> comes from the convex penalty on the constraint acceleration residual <span class="tex">\bm y = J\dot{\bm v}^{*} - \bm a_{\mathrm{ref}}</span>. After the implicit solve, autodiff computes local VJPs of the contact force law and the projections into the contact frame.</p>
+          <p><b>We differentiate MuJoCo’s <a href="#contact">penalty-based soft contact model</a> without adding any additional smoothing.</b> The constraint force <span class="tex">\bm f = -\nabla s(\bm y)</span> comes from the convex penalty on the constraint acceleration residual <span class="tex">\bm y = J\dot{\bm v}^{*} - \bm a_{\mathrm{ref}}</span>. After the implicit solve, autodiff computes local VJPs of the contact force law and the projections into the contact frame.</p>
           <p>For supported collision pairs, we replay narrowphase collision detection to differentiate the contact distance, point, and frame with respect to the geometry poses. Custom analytic derivatives then propagate these cotangents through the kinematic tree to the joint positions.</p>
         </div></details>
         <details><summary>What happens when contacts change?</summary><div class="a">
@@ -1053,10 +1145,10 @@ const GROUPS = [
     {id: "go1_spin", title: "Go1 Spin", tile: [3, 2], text: "Optimize controls for a quadruped to spin in-place quickly."},
   ]},
   {title: "System identification", tasks: [
-    {id: "sysid_incline", title: "Incline friction", tile: [0, 3], text: "Identify surface friction for a box to prevent sliding down an incline."},
-    {id: "sysid_go1", title: "Go1 joint friction", tile: [1, 3], text: "Identify joint friction and damping from a chirped multisine with changing foot contacts."},
-    {id: "sysid_g1", title: "G1 armature", tile: [2, 3], text: "Identify joint armature scale for a humanoid from a recorded dance."},
-    {id: "sysid_franka", title: "Franka inertia", tile: [3, 3], text: "Identify link mass and inertia scales for a tabletop arm from a joint-space chirp."},
+    {id: "sysid_incline", title: "Incline Friction", tile: [0, 3], text: "Identify surface friction for a box to prevent sliding down an incline."},
+    {id: "sysid_go1", title: "Go1 Joint Friction", tile: [1, 3], text: "Identify joint friction and damping from a chirped multisine with changing foot contacts."},
+    {id: "sysid_g1", title: "G1 Armature", tile: [2, 3], text: "Identify joint armature scale for a humanoid from a recorded dance."},
+    {id: "sysid_franka", title: "Franka Inertia", tile: [3, 3], text: "Identify link mass and inertia scales for a tabletop arm from a joint-space chirp."},
   ]},
 ];
 
