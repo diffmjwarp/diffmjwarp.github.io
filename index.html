@@ -6,6 +6,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
+<script>
+  // Apply a saved choice before the first paint. Otherwise CSS follows the system.
+  document.documentElement.classList.add("js");
+  const themeKey = "diffmjwarp-theme";
+  try {
+    const saved = localStorage.getItem(themeKey);
+    if (saved === "light" || saved === "dark") document.documentElement.dataset.theme = saved;
+  } catch { /* Storage may be disabled. */ }
+</script>
 <title>DiffMJWarp | Hybrid Analytic Differentiability for Physics Simulation</title>
 <meta name="description" content="Analytic gradients of the full MuJoCo step at GPU scale, with the forward simulation unchanged.">
 <meta name="author" content="Eliot Xing, Eric Heiden, Miles Macklin">
@@ -84,7 +93,7 @@
   :root:not([data-theme="light"]) {
     color-scheme: dark;
     --page: #000000; --band: #161616; --fill: #222222; --hair: #313131; --grid: #222222;
-    --ink: #ffffff; --ink2: #a7a7a7; --ink3: #757575;
+    --ink: #eeeeee; --ink2: #a7a7a7; --ink3: #757575;
     --accent: #76b900; --mark: #76b900; --mark-tint: rgb(118 185 0 / 16%);
     --shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 8px 12px rgb(0 0 0 / 50%);
   }
@@ -93,7 +102,7 @@
 :root[data-theme="dark"], .nv-dark {
   color-scheme: dark;
   --page: #000000; --band: #161616; --fill: #222222; --hair: #313131; --grid: #222222;
-  --ink: #ffffff; --ink2: #a7a7a7; --ink3: #757575;
+  --ink: #eeeeee; --ink2: #a7a7a7; --ink3: #757575;
   --accent: #76b900; --mark: #76b900; --mark-tint: rgb(118 185 0 / 16%);
   --shadow: 0 0 0 1px rgb(255 255 255 / 14%), 0 8px 12px rgb(0 0 0 / 50%);
 }
@@ -163,17 +172,24 @@ p, li, dd { text-wrap: pretty; }
 
 /* ---------- nav: a flat black bar ---------- */
 .nav { position: fixed; z-index: 50; inset: 0 0 auto; height: calc(var(--nav-h) + env(safe-area-inset-top)); padding-top: env(safe-area-inset-top); border-bottom: 1px solid var(--hair); }
-.nav-in { display: flex; align-items: center; gap: 4px; height: 100%; }
+.nav-in { position: relative; display: flex; align-items: center; gap: 4px; height: 100%; }
 .nav-title { margin-right: auto; color: var(--ink); font: 700 18px/1 var(--sans); white-space: nowrap; }
 .nav-title:hover { text-decoration: none; }
 .nav-link { padding: 8px 12px; color: var(--ink2); font: 500 14px/1 var(--sans); white-space: nowrap; }
 .nav-link:hover { color: var(--ink); text-decoration: underline 2px var(--brand); text-underline-offset: 10px; }
 .nav .btn { height: 32px; margin-left: 12px; padding: 0 14px; font-size: 14px; }
+.theme-toggle { display: grid; flex: none; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--ink); }
+.theme-toggle:hover { background: var(--fill); color: var(--brand); }
+.theme-toggle:focus-visible { outline-offset: 0; }
+.theme-toggle[aria-pressed="false"] .sun, .theme-toggle[aria-pressed="true"] .moon { display: none; }
+/* Keep Paper on the content edge whenever the gutter can fit the switch. */
+@media (min-width: 735px) { .theme-toggle { position: absolute; left: calc(100% + 4px); } }
+@media (max-width: 734px) { .theme-toggle { width: 40px; height: 40px; margin-right: -8px; } }
 @media (max-width: 959px) { .nav-link { padding-inline: 6px; } }
 @media (max-width: 860px) { .nav .hide-md { display: none; } }
-@media (max-width: 380px) {
-  .nav-title { font-size: clamp(14px, 4.6vw, 17px); }
-  .nav .btn { margin-left: 4px; padding-inline: 10px; }
+@media (max-width: 420px) {
+  .nav-title { font-size: clamp(13px, 6vw - 6px, 18px); }
+  .nav .btn { margin-left: 0; padding-inline: 10px; }
 }
 
 /* ---------- buttons: Kaizen primary (green, black label) and outline ---------- */
@@ -470,6 +486,8 @@ p, li, dd { text-wrap: pretty; }
 .mx-txt h3::before { content: counter(mx, decimal-leading-zero); display: block; margin-bottom: 10px; color: var(--accent); font: 700 13px/1 var(--mono); letter-spacing: .08em; }
 .mx-txt p { margin-top: 8px; color: var(--ink2); font-size: 15px; }
 .mx-txt .katex { white-space: nowrap; }
+/* KaTeX stacks each accent over a letter that already has a selection background. */
+.katex .accent-body *::selection { background-color: transparent; }
 .mx-eq { min-width: 0; overflow-x: auto; overflow-y: hidden; font-size: 13px; }
 .mx-eq .katex-display { margin: 0; padding: 4px 0; }
 .tex { font-family: var(--mono); }
@@ -616,7 +634,6 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
 #copyBib:hover { background: var(--hair); }
 
 </style>
-<script>document.documentElement.classList.add("js");</script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -631,6 +648,15 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
     <a class="nav-link hide-md" href="#faq">Questions</a>
     <a class="nav-link hide-md" href="#cite">Citation</a>
     <a class="btn solid" href="xing2026diffmjw.pdf">Paper</a>
+    <button class="theme-toggle" type="button" aria-label="Dark mode" hidden>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path class="moon" d="M21 13a9 9 0 1 1-10-10 7.2 7.2 0 0 0 10 10Z"/>
+        <g class="sun">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/>
+        </g>
+      </svg>
+    </button>
   </div>
 </nav>
 
@@ -814,7 +840,13 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
             <h3>Acceleration from the forward pass</h3>
             <p>MuJoCo’s Newton solver iteratively minimizes the convex objective <span class="tex">C</span> to find the unique acceleration <span class="tex">\dot{\bm v}^{*}</span>. The objective is globally <span class="tex">\mathrm{C}^1</span> and piecewise <span class="tex">\mathrm{C}^2</span>. The first term penalizes deviations from the smooth acceleration, and the second penalizes the constraint acceleration residual <span class="tex">\bm y = J\bm x - \bm a_{\mathrm{ref}}</span>.</p>
           </div>
-          <div class="mx-eq tex d">\begin{aligned} \dot{\bm v}^{*} &= \argmin_{\bm x}\; C(\bm x) \\ C(\bm x) &= \underbrace{\tfrac12\left\lVert \bm x - M^{-1}(\bm\tau-\bm c)\right\rVert_M^2}_{\text{Gauss's principle}} + \underbrace{s\!\left(J\bm x-\bm a_{\mathrm{ref}}\right)}_{\text{soft constraint}} \end{aligned}</div>
+          <div class="mx-eq tex d">\begin{gathered}
+            \dot{\bm v}^{*} = \argmin_{\bm x}\; C(\bm x) \\
+            C(\bm x) = \underbrace{\tfrac12\left\lVert \bm x - M^{-1}(\bm\tau-\bm c)\right\rVert_M^2}_{\text{Gauss's principle}} + \underbrace{s\!\left(J\bm x-\bm a_{\mathrm{ref}}\right)}_{\text{soft constraint}} \\[4pt]
+            \nabla_{\bm x} C(\bm x) = \underbrace{\mathstrut M\bm x}_{\text{inertial}}
+            - \underbrace{\mathstrut(\bm\tau-\bm c)}_{\text{smooth}}
+            + \underbrace{\mathstrut J^{\top}\nabla s(\bm y)}_{\text{constraint}}
+          \end{gathered}</div>
         </li>
         <li class="mx-row key">
           <div class="mx-txt">
@@ -833,7 +865,7 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
         <li class="mx-row key">
           <div class="mx-txt">
             <h3>Compute step-input cotangents</h3>
-            <p>With <span class="tex">\bm x = \dot{\bm v}^{*}</span> and <span class="tex">\lambda</span> fixed, we write <span class="tex">\lambda^{\top}\nabla_{\bm x} C</span> as a sum of scalar contractions <span class="tex">\phi_k</span>. For each term, we gather the inputs <span class="tex">\bm\xi_k</span>, differentiate <span class="tex">\phi_k</span> to obtain <span class="tex">\adj{\bm\xi}_k</span>, and scatter the contributions to position, velocity, control, and model parameters. Including time integration gives <span class="tex">\adj{\bm\theta} = (\partial\mathcal I/\partial\bm\theta)^{\!\top}\adj{\bm z} + \adj{\bm\theta}_{\lambda}</span>.</p>
+            <p>With <span class="tex">\bm x = \dot{\bm v}^{*}</span> and <span class="tex">\lambda</span> fixed, we write <span class="tex">\lambda^{\top}\nabla_{\bm x} C</span> as a sum of scalar contractions <span class="tex">\phi_k</span>. For each term, we gather the intermediate inputs <span class="tex">\bm\xi_k</span>, differentiate <span class="tex">\phi_k</span> to obtain <span class="tex">\adj{\bm\xi}_k</span>, and scatter the contributions to position, velocity, control, and model parameters. The full step-input cotangent <span class="tex">\adj{\bm\theta}</span> is the sum of the time-integration term and the implicit term <span class="tex">\adj{\bm\theta}_{\lambda}</span>.</p>
           </div>
           <div class="mx-eq tex d">\begin{aligned}
             \adj{\bm\theta}_{\lambda}
@@ -978,6 +1010,27 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
 
 <script>
 "use strict";
+
+/* ---------- theme ---------- */
+(function themeToggle() {
+  const root = document.documentElement;
+  const button = document.querySelector(".theme-toggle");
+  const systemDark = matchMedia("(prefers-color-scheme: dark)");
+  const currentTheme = () => root.dataset.theme || (systemDark.matches ? "dark" : "light");
+  function sync() {
+    const dark = currentTheme() === "dark";
+    button.setAttribute("aria-pressed", String(dark));
+    button.title = dark ? "Switch to light mode" : "Switch to dark mode";
+  }
+  button.addEventListener("click", () => {
+    root.dataset.theme = currentTheme() === "dark" ? "light" : "dark";
+    sync();
+    try { localStorage.setItem(themeKey, root.dataset.theme); } catch { /* Keep this page's choice. */ }
+  });
+  systemDark.addEventListener("change", sync);
+  sync();
+  button.hidden = false;
+})();
 
 // Shared video assets used by the hosted demo gallery.
 const DEMO_ROOT = "https://etaoxing.com/reports/diff_mjw/assets_demos";
