@@ -1655,7 +1655,8 @@ function mountTreeFigure(root) {
   const steps = [...matrix.querySelectorAll("button")];
   // The fixed base connects to one body. Its left branch forks again and its right branch ends.
   const parents = [-1, 0, 1, 1, 2, 2];
-  const slots = [0, 0, -.74, 1.12, -1.48, .08];
+  // Each fork steps one column either side of its parent.
+  const slots = [0, 0, -1, 1, -2, 0];
   const depth = [0], size = parents.map((_,i) => i ? 1 : 0);
   for (let i = 1; i < parents.length; i++) depth[i] = 1 + depth[parents[i]];
   for (let i = parents.length-1; i > 0; i--) size[parents[i]] += size[i];
@@ -1732,7 +1733,7 @@ function mountTreeFigure(root) {
       const guide = make(links, "line", {class:"edge", x1:p.x, y1:p.y, x2:q.x, y2:q.y, "stroke-width":weight*.72});
       const dx = q.x - p.x, dy = q.y - p.y;
       const mx = (p.x + q.x)/2, my = (p.y + q.y)/2;
-      const bow = (backward ? -1 : 1) * (Math.sign(dx) || -1) * .13;
+      const bow = (backward ? -1 : 1) * Math.sign(dx) * .13;
       const down = makeArrow(arrows, p, q, {x:mx - dy*bow, y:my + dx*bow}, r, weight, false, 1);
       const up = makeArrow(arrows, q, p, {x:mx + dy*bow, y:my - dx*bow}, r, weight, true, size[i]);
       limbs.push({down,up,guide,level:depth[i]});
@@ -1753,7 +1754,7 @@ function mountTreeFigure(root) {
       const ring = make(face,"circle",{class:"broadcast","stroke-width":weight*.94});
       const dot = make(face,"circle",{class:"solid"});
       const trace = make(face,"circle",{class:"sweep",r,transform:"rotate(-90)",pathLength:1,"stroke-width":weight*1.6});
-      return {g,face,shell,dot,trace,ring,level:depth[i],total:size[i],offset:(slots[i]+1.48)*68};
+      return {g,face,shell,dot,trace,ring,level:depth[i],total:size[i],offset:(slots[i]+2)*59};
     });
 
     function draw(time) {
@@ -1841,9 +1842,15 @@ function mountTreeFigure(root) {
     width = w; height = h;
     const r = Math.max(11, Math.min(w * .061, h * .067, 21));
     const weight = clamp(r*.118,1.55,2.45);
-    const pitch = Math.min((w-3*r)/2.6, h*.302);
-    const x = w/2+.18*pitch;
-    const rows = [r*.77,h*.268,h*.59,h-r*1.37];
+    // Keep each branch 40° from vertical. On narrow screens, shorten both
+    // rows equally and recenter the tree without changing the base link.
+    const tan40 = Math.tan(40 * Math.PI / 180);
+    const top = h*.268, bottom = h-r*1.37;
+    const rowGap = Math.min((bottom-top)/2, (w-3*r)/(3*tan40));
+    const pitch = rowGap*tan40;
+    const x = (w+pitch)/2;
+    const inset = (bottom-top)/2 - rowGap;
+    const rows = [r*.77+inset, top+inset, (top+bottom)/2, bottom-inset];
     const points = slots.map((slot,i)=>({x:x+slot*pitch,y:rows[depth[i]],reach:i ? r : r*.48}));
     trees = views.map((svg,k)=>{
       attr(svg,"viewBox","0 0 "+w+" "+h);
