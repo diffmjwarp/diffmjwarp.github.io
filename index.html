@@ -907,8 +907,8 @@ details.data th:first-child, details.data td:first-child { text-align: left; }
           </div>
           <div class="mx-eq tex d">\begin{aligned}
             \adj{\bm\theta}_{\lambda}
-            &= -\nabla_{\bm\theta}\sum_k \phi_k\bigl(\underbrace{\bm\xi_k(\bm\theta;\lambda,\dot{\bm v}^{*})}_{\text{gather}}\bigr) \\
-            &= -\sum_k \left(\frac{\partial\bm\xi_k}{\partial\bm\theta}\right)^{\!\top} \underbrace{\nabla_{\bm\xi_k}\phi_k}_{\text{diff}} \\
+            &= -\Biggl[\,\frac{\partial}{\partial\bm\theta}\sum_k \phi_k\bigl(\underbrace{\bm\xi_k(\bm\theta;\lambda,\dot{\bm v}^{*})}_{\text{gather}}\bigr)\,\Biggr]^{\!\top} \\
+            &= -\sum_k \left(\frac{\partial\bm\xi_k}{\partial\bm\theta}\right)^{\!\top} \underbrace{\left(\frac{\partial\phi_k}{\partial\bm\xi_k}\right)^{\!\top}}_{\text{diff}} \\
             &= -\sum_k \underbrace{\left(\frac{\partial\bm\xi_k}{\partial\bm\theta}\right)^{\!\top}\adj{\bm\xi}_k}_{\text{scatter}}
           \end{aligned}</div>
         </li>
